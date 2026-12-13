@@ -43,7 +43,7 @@ public class UserService(AppDb db, IConfiguration config, IHttpClientFactory htt
     /// Loads (or creates) the user record for the signed-in principal and decides whether they may use the site.
     /// Access rule: a verified email in an allowed domain, or a named admin email.
     /// </summary>
-    public async Task<(AppUser? user, AccessResult result)> ResolveAsync(ClaimsPrincipal principal, HttpContext? ctx = null)
+    public async Task<(AppUser? user, AccessResult result)> ResolveAsync(ClaimsPrincipal principal, HttpContext? ctx = null, bool retry = true)
     {
         var sub = GetSub(principal);
         if (sub is null) return (null, AccessResult.SignedOut);
@@ -84,7 +84,18 @@ public class UserService(AppDb db, IConfiguration config, IHttpClientFactory htt
         if (result == AccessResult.Allowed)
         {
             if (isNew) db.Users.Add(user);
-            await db.SaveChangesAsync();
+            try
+            {
+                await db.SaveChangesAsync();
+            }
+            catch (DbUpdateException ex) when (isNew && retry)
+            {
+                // Two first requests from the same new person (e.g. the page loading twice at once)
+                // both tried to create the record; the other one won. Use its record instead.
+                log.LogInformation(ex, "User {Sub} was created by a concurrent request; reloading", sub);
+                db.ChangeTracker.Clear();
+                return await ResolveAsync(principal, ctx, retry: false);
+            }
         }
         else if (!isNew)
         {
