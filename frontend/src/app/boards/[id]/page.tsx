@@ -78,6 +78,29 @@ export default function EditBoardPage() {
     setError(null);
   }
 
+  /** Load a board from a JSON file: { title, subject?, categories: [{ name, clues: [{ value|points, question|prompt, answer }] }] } */
+  async function importJson(file: File) {
+    try {
+      const data = JSON.parse(await file.text());
+      type RawClue = { value?: number; points?: number; question?: string; prompt?: string; clue?: string; answer?: string };
+      const categories = (data.categories ?? []).map((c: { name?: string; title?: string; clues?: RawClue[] }) => ({
+        name: String(c.name ?? c.title ?? ""),
+        clues: (c.clues ?? []).map((cl, i) => ({
+          points: Number(cl.points ?? cl.value ?? (i + 1) * 100),
+          prompt: String(cl.prompt ?? cl.question ?? cl.clue ?? ""),
+          answer: String(cl.answer ?? ""),
+        })),
+      }));
+      if (categories.length === 0) throw new Error("No categories found in that file.");
+      if (data.title && !title) setTitle(String(data.title));
+      if (data.subject && !subject) setSubject(String(data.subject));
+      setContent({ categories });
+      setError(null);
+    } catch (e) {
+      setError(`Couldn't import that file: ${(e as Error).message}`);
+    }
+  }
+
   return (
     <div className="stack" style={{ gap: 18 }}>
       <h1>{isNew ? "New board" : "Edit board"}</h1>
@@ -93,10 +116,12 @@ export default function EditBoardPage() {
       </div>
 
       <details className="card">
-        <summary style={{ fontWeight: 700, cursor: "pointer" }}>Paste from a spreadsheet</summary>
+        <summary style={{ fontWeight: 700, cursor: "pointer" }}>Import from a spreadsheet or JSON file</summary>
         <p className="muted">One clue per line: <code>Category | Points | Clue | Answer</code> (tabs work too, so you can copy four columns from Sheets or Excel). This replaces the board below.</p>
         <textarea rows={6} value={bulk} onChange={(e) => setBulk(e.target.value)} placeholder={"Fractions | 100 | 1/2 + 1/4 = ? | 3/4"} />
         <button className="btn small secondary" style={{ marginTop: 8 }} onClick={importBulk}>Import rows</button>
+        <p className="muted" style={{ marginBottom: 6 }}>Or load a JSON file with <code>title</code> and <code>categories</code> (each with <code>name</code> and <code>clues</code> of <code>value</code>, <code>question</code>, <code>answer</code>):</p>
+        <input type="file" accept=".json,application/json" onChange={(e) => { const f = e.target.files?.[0]; if (f) importJson(f); e.target.value = ""; }} />
       </details>
 
       {content.categories.map((cat, ci) => (
