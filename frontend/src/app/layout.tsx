@@ -3,6 +3,7 @@ import Link from "next/link";
 import "./globals.css";
 import { BRAND } from "@/lib/brand";
 import { getUser } from "@/lib/auth0";
+import ClientLogger from "@/components/ClientLogger";
 
 export const metadata: Metadata = {
   title: BRAND.name,
@@ -14,6 +15,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
   return (
     <html lang="en">
       <body>
+        <ClientLogger />
         <header className="topbar">
           <Link href="/" className="brand">
             <span className="brand-mark"><span /><span /><span /><span /></span>
