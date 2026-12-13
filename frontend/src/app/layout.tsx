@@ -1,9 +1,12 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { Inter } from "next/font/google";
 import "./globals.css";
 import { BRAND } from "@/lib/brand";
 import { getUser } from "@/lib/auth0";
 import ClientLogger from "@/components/ClientLogger";
+
+const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
 
 export const metadata: Metadata = {
   title: BRAND.name,
@@ -13,12 +16,12 @@ export const metadata: Metadata = {
 export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   const user = await getUser();
   return (
-    <html lang="en">
+    <html lang="en" className={inter.variable}>
       <body>
         <ClientLogger />
         <header className="topbar">
           <Link href="/" className="brand">
-            <span className="brand-mark"><span /><span /><span /><span /></span>
+            <span className="brand-mark">SG</span>
             {BRAND.name}
           </Link>
           <nav className="user">

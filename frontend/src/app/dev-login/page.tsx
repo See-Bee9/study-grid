@@ -14,7 +14,7 @@ export default function DevLogin() {
   }
 
   return (
-    <div className="card" style={{ maxWidth: 420, margin: "40px auto" }}>
+    <div className="card narrow">
       <h2>Developer login</h2>
       <p className="muted">Auth0 isn&apos;t configured, so this local-only login is active. Try <code>teacher@example.edu</code> (teacher), any other <code>@example.edu</code> address (student), <code>admin@example.com</code> (admin), or any other address to see the refusal.</p>
       <form action={login} className="stack">

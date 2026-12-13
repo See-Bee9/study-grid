@@ -7,13 +7,16 @@ export default function JoinPage() {
   const router = useRouter();
   const [code, setCode] = useState("");
   return (
-    <div className="card" style={{ maxWidth: 420, margin: "40px auto" }}>
-      <h2>Join a class game</h2>
-      <p className="muted">Enter the code your teacher gives you. You&apos;ll sign in with your school account if you haven&apos;t already.</p>
+    <div className="card narrow">
+      <div className="eyebrow">Class game</div>
+      <h2 style={{ marginTop: 6 }}>Join your class</h2>
+      <p className="muted">Enter the code on your teacher&apos;s screen. You&apos;ll sign in with your school account if you haven&apos;t already.</p>
       <form className="stack" onSubmit={(e) => { e.preventDefault(); if (code.trim()) router.push(`/play/${code.trim().toUpperCase()}`); }}>
-        <input value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="Game code" maxLength={8}
-          style={{ fontSize: "1.6rem", letterSpacing: 4, textAlign: "center" }} autoFocus />
-        <button className="btn" disabled={!code.trim()}>Next</button>
+        <div>
+          <label htmlFor="code">Game code</label>
+          <input id="code" className="code-input" value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="ABCDE" maxLength={8} autoFocus autoComplete="off" />
+        </div>
+        <button className="btn block" disabled={!code.trim()}>Join game</button>
       </form>
     </div>
   );

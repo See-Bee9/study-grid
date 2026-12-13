@@ -56,7 +56,7 @@ export default function PlayPage() {
 
   if (signedOut) {
     return (
-      <div className="card" style={{ maxWidth: 420, margin: "40px auto" }}>
+      <div className="card narrow">
         <h2>Sign in to join</h2>
         <p className="muted">Use your school account to join game <b>{code}</b>.</p>
         <a className="btn" href={`/auth/login?returnTo=${encodeURIComponent(`/play/${code}`)}`}>Log in</a>
@@ -65,7 +65,7 @@ export default function PlayPage() {
   }
   if (error) {
     return (
-      <div className="card" style={{ maxWidth: 420, margin: "40px auto" }}>
+      <div className="card narrow">
         <p className="error">{error}</p>
         <a className="btn ghost" href="/join">Try another code</a>
       </div>
@@ -77,7 +77,7 @@ export default function PlayPage() {
     const ranked = [...(state?.players ?? [])].sort((a, b) => b.score - a.score);
     const place = ranked.findIndex((p) => p.id === playerId) + 1;
     return (
-      <div className="card stack" style={{ maxWidth: 420, margin: "40px auto", textAlign: "center" }}>
+      <div className="card narrow stack" style={{ textAlign: "center" }}>
         <h1>Game over</h1>
         <p style={{ fontSize: "1.3rem" }}>You finished #{place} with <b>{player?.score ?? 0}</b> points.</p>
       </div>
@@ -89,27 +89,52 @@ export default function PlayPage() {
   const locked = state.lockedOut.includes(player.id);
   const canBuzz = state.phase === "clue" && !locked && inQueue < 0;
 
-  let status = "Waiting for the next clue…";
-  if (state.phase === "clue") status = locked ? "Locked out for this clue" : inQueue === 0 ? "You're up! Answer out loud." : inQueue > 0 ? `You're #${inQueue + 1} in line` : "Buzz in if you know it! (space bar works too)";
-  if (state.phase === "reveal") status = state.answeredBy === player.id ? "Correct! Points added." : "Answer revealed.";
+  // The buzzer shows its state in its own face, like the mockups: ready, first, in line, or locked.
+  let face = { cls: "locked", big: "Locked", small: "Wait for the clue" };
+  if (state.phase === "clue") {
+    if (inQueue === 0) face = { cls: "first", big: "You're 1st!", small: "Answer out loud" };
+    else if (inQueue > 0) face = { cls: "queued", big: `#${inQueue + 1} in line`, small: "Hang tight" };
+    else if (locked) face = { cls: "locked", big: "Locked", small: "Out for this clue" };
+    else face = { cls: "", big: "BUZZ IN", small: "Tap or press Space" };
+  } else if (state.phase === "reveal") {
+    face = state.answeredBy === player.id
+      ? { cls: "first", big: "Correct!", small: "Points added" }
+      : { cls: "locked", big: "Answer shown", small: "Next clue soon" };
+  }
 
   return (
-    <div style={{ textAlign: "center", maxWidth: 620, margin: "0 auto" }}>
-      <div className="row" style={{ justifyContent: "space-between" }}>
-        <b>{player.name}</b>
-        <span className="pill">{player.score} pts</span>
+    <div className="stack" style={{ maxWidth: 560, margin: "0 auto", gap: 16 }}>
+      <div className="card player-bar">
+        <div>
+          <div className="muted" style={{ fontSize: ".75rem", fontWeight: 600 }}>Game {state.code}</div>
+          <div style={{ fontWeight: 700 }}>{player.name}</div>
+        </div>
+        <div style={{ textAlign: "right" }}>
+          <div className="muted" style={{ fontSize: ".75rem", fontWeight: 600 }}>Score</div>
+          <div className="pts">{player.score}</div>
+        </div>
       </div>
-      {state.current && state.phase !== "board" && (
-        <div className="card" style={{ marginTop: 14 }}>
-          <div className="muted" style={{ fontWeight: 700 }}>{state.current.category} · {state.current.points}</div>
-          <div style={{ fontSize: "1.4rem", fontWeight: 800 }}>{state.current.prompt}</div>
-          {state.current.answer && <div style={{ marginTop: 8 }}>Answer: <b>{state.current.answer}</b></div>}
+
+      {state.current && state.phase !== "board" ? (
+        <div className="clue-view" style={{ minHeight: 0, padding: "28px 22px" }}>
+          <div className="meta">{state.current.category} · {state.current.points}</div>
+          <div className="prompt" style={{ fontSize: "1.4rem" }}>{state.current.prompt}</div>
+          {state.current.answer && <div className="answer">{state.current.answer}</div>}
+        </div>
+      ) : (
+        <div className="card" style={{ textAlign: "center" }}>
+          <h2 style={{ marginBottom: 4 }}>You&apos;re in, {player.name.split(" ")[0]}</h2>
+          <p className="muted" style={{ marginTop: 0 }}>Waiting for your teacher to pick a clue.</p>
+          <div className="row" style={{ justifyContent: "center", gap: 8 }}>
+            {state.players.map((p) => <span key={p.id} className={`chip ${p.id === player.id ? "me" : ""}`}>{p.name}</span>)}
+          </div>
         </div>
       )}
-      <button className="buzzer" disabled={!canBuzz} onClick={() => hub.current?.invoke("Buzz", code)}>
-        BUZZ
+
+      <button className={`buzzer ${face.cls}`} disabled={!canBuzz} onClick={() => hub.current?.invoke("Buzz", code)}>
+        <span className="big">{face.big}</span>
+        <span className="small">{face.small}</span>
       </button>
-      <p style={{ fontSize: "1.2rem", fontWeight: 700 }}>{status}</p>
     </div>
   );
 }

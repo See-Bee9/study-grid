@@ -52,7 +52,7 @@ export default function HostPage() {
 
   if (ended) {
     return (
-      <div className="card stack" style={{ maxWidth: 560, margin: "30px auto" }}>
+      <div className="card narrow stack">
         <h1>Final scores</h1>
         {ranked.map((p, i) => <div key={p.id} className="row" style={{ justifyContent: "space-between" }}><b>{i + 1}. {p.name}</b><span>{p.score}</span></div>)}
         <Link className="btn" href="/">Back to boards</Link>
@@ -64,7 +64,8 @@ export default function HostPage() {
     <div className="stack" style={{ gap: 16 }}>
       <div className="row" style={{ justifyContent: "space-between" }}>
         <div>
-          <h1 style={{ marginBottom: 2 }}>{state.boardTitle}</h1>
+          <div className="eyebrow">Live class game</div>
+          <h1 style={{ margin: "4px 0 2px" }}>{state.boardTitle}</h1>
           <span className="muted">Students join at <b>{joinUrl}</b> with code</span>{" "}
           <span className="room-code">{state.code}</span>
         </div>
@@ -84,21 +85,21 @@ export default function HostPage() {
           <div className="meta">{state.current.category} · {state.current.points}</div>
           <div className="prompt">{state.current.prompt}</div>
           {state.phase === "reveal" && <div className="answer">{state.current.answer}</div>}
-          {state.phase === "clue" && <div style={{ opacity: .85 }}>Answer (host only): <b>{state.current.answer}</b></div>}
+          {state.phase === "clue" && <div className="host-note">Answer (only you see this): <b>{state.current.answer}</b></div>}
           {state.phase === "reveal" && state.answeredBy && <div style={{ fontWeight: 800 }}>{byId[state.answeredBy]?.name} got it!</div>}
           {state.phase === "clue" && state.buzzQueue.length > 0 && (
             <div className="stack" style={{ alignItems: "center" }}>
-              <div style={{ fontSize: "1.4rem", fontWeight: 800 }}>{byId[state.buzzQueue[0]]?.name} buzzed in first</div>
+              <div style={{ fontSize: "1.3rem", fontWeight: 800 }}><span style={{ color: "var(--gold)" }}>{byId[state.buzzQueue[0]]?.name}</span> buzzed in first</div>
               <div className="row">
                 <button className="btn good" onClick={() => call("Judge", state.buzzQueue[0], true)}>Correct</button>
                 <button className="btn bad" onClick={() => call("Judge", state.buzzQueue[0], false)}>Incorrect</button>
               </div>
-              {state.buzzQueue.length > 1 && <div style={{ opacity: .85 }}>Next: {state.buzzQueue.slice(1).map((id) => byId[id]?.name).join(", ")}</div>}
+              {state.buzzQueue.length > 1 && <div className="host-note">Next: {state.buzzQueue.slice(1).map((id) => byId[id]?.name).join(", ")}</div>}
             </div>
           )}
           <div className="row" style={{ justifyContent: "center" }}>
-            {state.phase === "clue" && <button className="btn ghost" style={{ color: "#fff" }} onClick={() => call("Reveal")}>Reveal answer</button>}
-            <button className="btn" onClick={() => call("BackToBoard")}>Back to board</button>
+            {state.phase === "clue" && <button className="btn ghost" onClick={() => call("Reveal")}>Reveal answer</button>}
+            <button className="btn secondary" onClick={() => call("BackToBoard")}>Back to board</button>
           </div>
         </div>
       )}
@@ -115,8 +116,8 @@ export default function HostPage() {
                 {state.phase === "clue" && state.current && !state.lockedOut.includes(p.id) && (
                   <button className="btn small good" title="Award this clue" onClick={() => call("Judge", p.id, true)}>✓</button>
                 )}
-                <button className="btn small ghost" title="+100" onClick={() => call("AdjustScore", p.id, 100)}>+</button>
-                <button className="btn small ghost" title="-100" onClick={() => call("AdjustScore", p.id, -100)}>−</button>
+                <button className="btn small ghost" title="+100" onClick={() => call("AdjustScore", p.id, 100)}>+100</button>
+                <button className="btn small ghost" title="-100" onClick={() => call("AdjustScore", p.id, -100)}>−100</button>
                 <button className="btn small ghost" title="Remove" onClick={() => call("RemovePlayer", p.id)}>×</button>
               </div>
             </div>

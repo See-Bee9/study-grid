@@ -9,6 +9,7 @@ export default async function Home() {
 
   return (
     <section className="hero">
+      <div className="brand-mark">SG</div>
       <h1>{BRAND.name}</h1>
       <p>{BRAND.tagline} Study solo, or play live with your class.</p>
       <div className="row" style={{ justifyContent: "center" }}>

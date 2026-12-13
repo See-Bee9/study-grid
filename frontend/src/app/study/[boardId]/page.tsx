@@ -51,8 +51,9 @@ export default function StudyPage() {
     <div className="stack" style={{ gap: 18 }}>
       <div className="row" style={{ justifyContent: "space-between" }}>
         <div>
-          <h1 style={{ marginBottom: 4 }}>{board.title}</h1>
-          <span className="muted">Solo study · {results.length} of {total} answered</span>
+          <div className="eyebrow">Solo study</div>
+          <h1 style={{ margin: "4px 0" }}>{board.title}</h1>
+          <span className="muted">{results.length} of {total} answered</span>
         </div>
         <div className="score"><div className="name">Your score</div><div className="pts">{score}</div></div>
       </div>
@@ -63,9 +64,9 @@ export default function StudyPage() {
           <div className="prompt">{clue.prompt}</div>
           {checked === null ? (
             <form onSubmit={check} className="row" style={{ justifyContent: "center" }}>
-              <input autoFocus value={guess} onChange={(e) => setGuess(e.target.value)} placeholder="Type your answer" style={{ maxWidth: 420 }} />
+              <input autoFocus value={guess} onChange={(e) => setGuess(e.target.value)} placeholder="Type your answer" />
               <button className="btn">Check</button>
-              <button type="button" className="btn ghost" style={{ color: "#fff" }} onClick={() => setChecked(false)}>Show answer</button>
+              <button type="button" className="btn ghost" onClick={() => setChecked(false)}>Show answer</button>
             </form>
           ) : (
             <>

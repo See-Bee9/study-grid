@@ -64,7 +64,7 @@ export default function Dashboard() {
 function NoAccess({ me }: { me: Me }) {
   const domains = me.allowedDomains.map((d) => `@${d}`).join(" or ");
   return (
-    <div className="card" style={{ maxWidth: 480, margin: "40px auto" }}>
+    <div className="card narrow">
       <h2>School accounts only</h2>
       {me.access === "email_not_verified" ? (
         <p>Your school email address hasn&apos;t been verified yet. Check your school inbox for a verification email, then log in again.</p>
