@@ -69,8 +69,14 @@ builder.Services.AddMcpServer(o =>
         o.ServerInfo = new() { Name = "study-grid", Title = "Study Grid", Version = "1.0.0" };
         o.ServerInstructions = "Study Grid is a classroom review game. These tools act as the signed-in teacher: build and edit boards " +
             "(categories of clues with answers and point values), import questions from spreadsheet rows, and run a live class game " +
-            "(start it, open clues, judge responses, keep score). Category and clue numbers start at 1. Live-game changes appear " +
-            "instantly on the classroom screen and students' laptops, so avoid revealing answers unless the teacher asks.";
+            "(start it, open clues, judge responses, keep score). Category and clue numbers start at 1.\n\n" +
+            "Boards are study material for a real test. When the teacher gives you a study guide, notes, a worksheet or a question list, " +
+            "use ONLY the questions, facts and answers in that material. Do not invent questions, add outside facts, or pad categories " +
+            "to reach 5 by 5: a board can have 1 to 8 categories of 1 to 10 clues, so make it the size the material supports. You may " +
+            "group the material into categories, shorten wording and order clues easiest first, but keep each answer as the material " +
+            "states it. If something is missing or unclear, ask the teacher instead of filling the gap. Only write new questions " +
+            "when the teacher asks you to.\n\n" +
+            "Live-game changes appear instantly on the classroom screen and students' laptops, so avoid revealing answers unless the teacher asks.";
     })
     .WithHttpTransport(o => o.Stateless = true)
     .WithTools<StudyGrid.Api.Mcp.TeacherTools>();

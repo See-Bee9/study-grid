@@ -95,7 +95,7 @@ In Claude: **Settings → Connectors → Add custom connector**, address `https:
 backend/StudyGrid.Api
   Auth/        teacher accounts, invite links, session tokens, OAuth server for MCP
   Mcp/         MCP tools for teachers (/mcp)
-  Data/        EF Core models (accounts, invites, boards) and sample seed
+  Data/        EF Core models (accounts, invites, boards, MCP sign-in); removes the old made-up sample board
   Endpoints/   REST API (/api/auth, /api/me, /api/boards, /api/admin, /api/account)
   Game/        In-memory live rooms + SignalR hub (/hubs/game)
 frontend/src

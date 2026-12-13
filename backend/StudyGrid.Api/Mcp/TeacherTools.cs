@@ -60,7 +60,7 @@ public class TeacherTools(AppDb db, RoomManager rooms, GameBroadcaster game, IHt
         return BoardView(b);
     }
 
-    [McpServerTool(Name = "create_board", Title = "Create board"), Description("Creates a new board. A board has 1 to 8 categories with 1 to 10 clues each (5 categories of 5 clues is typical).")]
+    [McpServerTool(Name = "create_board", Title = "Create board"), Description("Creates a new board with 1 to 8 categories of 1 to 10 clues each. When building from a study guide or notes, use only the questions and answers in that material: never invent or add outside questions to fill the grid.")]
     public async Task<object> CreateBoard(
         [Description("Board title, e.g. \"Chapter 4: The Solar System\".")] string title,
         [Description("Categories with their clues.")] List<CategoryInput> categories,
@@ -93,7 +93,7 @@ public class TeacherTools(AppDb db, RoomManager rooms, GameBroadcaster game, IHt
         return BoardView(b);
     }
 
-    [McpServerTool(Name = "add_category", Title = "Add category"), Description("Adds one category (column) with its clues to the end of a board.")]
+    [McpServerTool(Name = "add_category", Title = "Add category"), Description("Adds one category (column) with its clues to the end of a board. Use only content from the teacher's material unless they ask for new questions.")]
     public async Task<object> AddCategory(int boardId, [Description("Category name.")] string name, [Description("1 to 10 clues, easiest first.")] List<ClueInput> clues)
     {
         var b = await EditableBoard(boardId);
@@ -153,7 +153,8 @@ public class TeacherTools(AppDb db, RoomManager rooms, GameBroadcaster game, IHt
     [McpServerTool(Name = "import_questions", Title = "Import questions"),
      Description("Imports questions from pasted spreadsheet rows (CSV or tab-separated, e.g. copied from Excel or Google Sheets). " +
                  "Columns: Category, Question, Answer, and optionally Points. A header row is skipped. " +
-                 "Adds to an existing board (rows join categories with the same name) or, with no boardId, creates a new board.")]
+                 "Adds to an existing board (rows join categories with the same name) or, with no boardId, creates a new board. " +
+                 "Rows should come from the teacher's own material; don't add questions that aren't in it.")]
     public async Task<object> ImportQuestions(
         [Description("The rows, one question per line.")] string rows,
         [Description("Board to add to. Leave out to create a new board.")] int? boardId = null,
