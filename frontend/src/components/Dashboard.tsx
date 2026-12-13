@@ -13,7 +13,7 @@ export default function Dashboard() {
     try {
       const m = await api<Me>("/me");
       setMe(m);
-      if (m.hasAccess) setBoards(await api<BoardSummary[]>("/boards"));
+      if (m.access === "allowed") setBoards(await api<BoardSummary[]>("/boards"));
     } catch (e) {
       setError(e instanceof ApiError && e.status === 401 ? "Your session expired. Please log in again." : String((e as Error).message));
     }
@@ -24,18 +24,20 @@ export default function Dashboard() {
 
   if (error) return <p className="error">{error}</p>;
   if (!me) return <p className="muted">Loading…</p>;
-  if (!me.hasAccess) return <RedeemInvite onDone={load} />;
+  if (me.access !== "allowed") return <NoAccess me={me} />;
+  const isTeacher = me.role === "teacher" || me.role === "admin";
 
   return (
     <div className="stack" style={{ gap: 20 }}>
       <div className="row" style={{ justifyContent: "space-between" }}>
-        <h1 style={{ margin: 0 }}>Game boards</h1>
+        <h1 style={{ margin: 0 }}>{isTeacher ? "Game boards" : "Study boards"}</h1>
         <div className="row">
-          {me.isAdmin && <Link className="btn ghost" href="/admin">Invites &amp; users</Link>}
-          <Link className="btn secondary" href="/boards/new">+ New board</Link>
+          {!isTeacher && <Link className="btn secondary" href="/join">Join a class game</Link>}
+          {me.role === "admin" && <Link className="btn ghost" href="/admin">Teachers &amp; users</Link>}
+          {isTeacher && <Link className="btn secondary" href="/boards/new">+ New board</Link>}
         </div>
       </div>
-      {boards?.length === 0 && <p className="muted">No boards yet. Create one to get started.</p>}
+      {boards?.length === 0 && <p className="muted">{isTeacher ? "No boards yet. Create one to get started." : "Your teacher hasn't shared any boards yet."}</p>}
       <div className="cards">
         {boards?.map((b) => (
           <div key={b.id} className="card stack" style={{ gap: 10 }}>
@@ -49,8 +51,8 @@ export default function Dashboard() {
             </div>
             <div className="row">
               <Link className="btn small" href={`/study/${b.id}`}>Study solo</Link>
-              <Link className="btn small secondary" href={`/host/${b.id}`}>Host for class</Link>
-              {(b.isMine || me.isAdmin) && <Link className="btn small ghost" href={`/boards/${b.id}`}>Edit</Link>}
+              {isTeacher && <Link className="btn small secondary" href={`/host/${b.id}`}>Run a class game</Link>}
+              {(b.isMine || me.role === "admin") && <Link className="btn small ghost" href={`/boards/${b.id}`}>Edit</Link>}
             </div>
           </div>
         ))}
@@ -59,34 +61,17 @@ export default function Dashboard() {
   );
 }
 
-function RedeemInvite({ onDone }: { onDone: () => void }) {
-  const [code, setCode] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
-    setBusy(true);
-    setError(null);
-    try {
-      await api("/me/redeem", { method: "POST", body: { code } });
-      onDone();
-    } catch (err) {
-      setError(err instanceof ApiError && err.status === 429 ? "Too many tries. Wait a minute and try again." : (err as Error).message);
-    } finally {
-      setBusy(false);
-    }
-  }
-
+function NoAccess({ me }: { me: Me }) {
+  const domains = me.allowedDomains.map((d) => `@${d}`).join(" or ");
   return (
-    <div className="card" style={{ maxWidth: 460, margin: "40px auto" }}>
-      <h2>Enter your invite code</h2>
-      <p className="muted">You&apos;re logged in, but your account hasn&apos;t been activated yet. Ask your teacher for an invite code.</p>
-      <form onSubmit={submit} className="stack">
-        <input value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="e.g. 7KQ2MX9A" autoFocus />
-        {error && <p className="error" style={{ margin: 0 }}>{error}</p>}
-        <button className="btn" disabled={busy || !code.trim()}>Activate account</button>
-      </form>
+    <div className="card" style={{ maxWidth: 480, margin: "40px auto" }}>
+      <h2>School accounts only</h2>
+      {me.access === "email_not_verified" ? (
+        <p>Your school email address hasn&apos;t been verified yet. Check your school inbox for a verification email, then log in again.</p>
+      ) : (
+        <p>You signed in as <b>{me.email}</b>. Only {domains} accounts can use this site. Log out and sign in with your school account.</p>
+      )}
+      <a className="btn" href="/auth/logout">Log out</a>
     </div>
   );
 }

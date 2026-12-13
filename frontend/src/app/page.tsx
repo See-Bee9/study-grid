@@ -16,7 +16,7 @@ export default async function Home() {
         <Link className="btn secondary" href="/join">I have a game code</Link>
       </div>
       <p className="muted" style={{ marginTop: 24, fontSize: ".95rem" }}>
-        Accounts need an invite code from your teacher the first time you log in.
+        Sign in with your school account. By signing in you agree to the <Link href="/terms">terms of use</Link>.
       </p>
     </section>
   );

@@ -2,6 +2,8 @@ using System.Text.Json;
 
 namespace StudyGrid.Api.Data;
 
+public enum Role { Student, Teacher, Admin }
+
 public class AppUser
 {
     public int Id { get; set; }
@@ -9,28 +11,19 @@ public class AppUser
     public required string Sub { get; set; }
     public string? Email { get; set; }
     public string? Name { get; set; }
-    public bool HasAccess { get; set; }
-    public bool IsAdmin { get; set; }
-    public string? InviteCodeUsed { get; set; }
+    public bool EmailVerified { get; set; }
+    public Role Role { get; set; } = Role.Student;
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
     public DateTime LastSeenAt { get; set; } = DateTime.UtcNow;
 }
 
-public class InviteCode
+/// <summary>Teacher allow-list entry. Teachers may create boards and run live games.</summary>
+public class TeacherEmail
 {
     public int Id { get; set; }
-    public required string Code { get; set; }
-    public string? Note { get; set; }
-    /// <summary>0 = unlimited.</summary>
-    public int MaxUses { get; set; }
-    public int Uses { get; set; }
-    public DateTime? ExpiresAt { get; set; }
-    public bool Active { get; set; } = true;
-    public string? CreatedBy { get; set; }
+    public required string Email { get; set; }
+    public string? AddedBy { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
-
-    public bool IsUsable(DateTime now) =>
-        Active && (MaxUses == 0 || Uses < MaxUses) && (ExpiresAt is null || ExpiresAt > now);
 }
 
 public class Board

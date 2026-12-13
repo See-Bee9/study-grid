@@ -33,6 +33,10 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
           </nav>
         </header>
         <main>{children}</main>
+        <footer className="footer">
+          <Link href="/terms">Terms of use</Link>
+          <span>A free study tool for the school. Not affiliated with any TV game show.</span>
+        </footer>
       </body>
     </html>
   );

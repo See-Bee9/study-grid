@@ -25,4 +25,9 @@ export type BoardSummary = {
   id: number; title: string; subject?: string; ownerName?: string; isShared: boolean; isMine: boolean; categories: number; updatedAt: string;
 };
 export type Board = { id: number; title: string; subject?: string; ownerName?: string; isShared: boolean; isMine: boolean; content: BoardContent };
-export type Me = { email?: string; name?: string; hasAccess: boolean; isAdmin: boolean };
+export type Role = "student" | "teacher" | "admin";
+export type Me = {
+  email?: string; name?: string; role: Role;
+  access: "allowed" | "wrong_domain" | "email_not_verified";
+  allowedDomains: string[];
+};

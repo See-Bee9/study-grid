@@ -9,7 +9,7 @@ export default function JoinPage() {
   return (
     <div className="card" style={{ maxWidth: 420, margin: "40px auto" }}>
       <h2>Join a class game</h2>
-      <p className="muted">Enter the code shown on your teacher&apos;s screen.</p>
+      <p className="muted">Enter the code your teacher gives you. You&apos;ll sign in with your school account if you haven&apos;t already.</p>
       <form className="stack" onSubmit={(e) => { e.preventDefault(); if (code.trim()) router.push(`/play/${code.trim().toUpperCase()}`); }}>
         <input value={code} onChange={(e) => setCode(e.target.value.toUpperCase())} placeholder="Game code" maxLength={8}
           style={{ fontSize: "1.6rem", letterSpacing: 4, textAlign: "center" }} autoFocus />

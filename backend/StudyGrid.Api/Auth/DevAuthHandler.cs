@@ -29,6 +29,7 @@ public class DevAuthHandler(IOptionsMonitor<AuthenticationSchemeOptions> options
             new Claim("sub", "dev|" + email),
             new Claim(ClaimTypes.NameIdentifier, "dev|" + email),
             new Claim("email", email),
+            new Claim("email_verified", "true"),
             new Claim("name", email.Split('@')[0]),
         };
         var principal = new ClaimsPrincipal(new ClaimsIdentity(claims, SchemeName));

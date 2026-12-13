@@ -7,8 +7,8 @@ public enum Phase { Board, Clue, Reveal }
 public class Player
 {
     public required string Id { get; init; }
-    /// <summary>Secret the player's device keeps so it can reconnect.</summary>
-    public required string Secret { get; init; }
+    /// <summary>Signed-in account behind this player; null for host-added teams with no device.</summary>
+    public string? Sub { get; init; }
     public required string Name { get; set; }
     public int Score { get; set; }
     /// <summary>Teams added by the host that have no device of their own.</summary>

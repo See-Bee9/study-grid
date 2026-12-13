@@ -6,21 +6,21 @@ using StudyGrid.Api.Data;
 namespace StudyGrid.Api.Game;
 
 /// <summary>
-/// Live classroom games. Hosts must be signed in with access; players join with the room code only
-/// (the short-lived room code acts as their invite).
+/// Live classroom games. Everyone must be signed in with a verified school account.
+/// Teachers host; students join with the room code. A student's name comes from their account.
 /// </summary>
+[Authorize]
 public class GameHub(RoomManager rooms, UserService users, AppDb db) : Hub
 {
     private const int MaxPlayers = 60;
 
     // ---------- Host ----------
 
-    [Authorize]
     public async Task<object> CreateRoom(int boardId)
     {
         var me = await RequireHostUser();
         var board = await db.Boards.FindAsync(boardId);
-        if (board is null || !(board.IsShared || board.OwnerSub == me.Sub || me.IsAdmin))
+        if (board is null || !(board.IsShared || board.OwnerSub == me.Sub || me.IsAdmin()))
             throw new HubException("Board not found.");
         var content = board.GetContent();
         if (content.Categories.Count == 0) throw new HubException("That board has no categories yet.");
@@ -33,7 +33,6 @@ public class GameHub(RoomManager rooms, UserService users, AppDb db) : Hub
     }
 
     /// <summary>Host reconnecting (page refresh) to a room they created.</summary>
-    [Authorize]
     public async Task ResumeHost(string code)
     {
         var me = await RequireHostUser();
@@ -48,7 +47,7 @@ public class GameHub(RoomManager rooms, UserService users, AppDb db) : Hub
     {
         name = Clean(name);
         if (room.Players.Count >= MaxPlayers) throw new HubException("Room is full.");
-        room.Players.Add(new Player { Id = NewId(), Secret = NewId(), Name = name, IsLocal = true });
+        room.Players.Add(new Player { Id = NewId(), Name = name, IsLocal = true });
     });
 
     public Task RemovePlayer(string code, string playerId) => HostAction(code, room =>
@@ -118,38 +117,36 @@ public class GameHub(RoomManager rooms, UserService users, AppDb db) : Hub
 
     // ---------- Players (no sign-in needed) ----------
 
-    public async Task<object> JoinRoom(string code, string name)
+    /// <summary>Joins (or rejoins after a refresh) as the signed-in student.</summary>
+    public async Task<object> JoinRoom(string code)
     {
+        var me = await RequireSchoolUser();
         var room = rooms.Get(code) ?? throw new HubException("No game with that code. Check with your teacher.");
         Player p;
         lock (room.Sync)
         {
-            if (room.Players.Count >= MaxPlayers) throw new HubException("This game is full.");
-            p = new Player { Id = NewId(), Secret = NewId(), Name = Clean(name), ConnectionId = Context.ConnectionId };
-            room.Players.Add(p);
+            p = room.Players.FirstOrDefault(x => x.Sub == me.Sub)!;
+            if (p is null)
+            {
+                if (room.Players.Count >= MaxPlayers) throw new HubException("This game is full.");
+                p = new Player { Id = NewId(), Sub = me.Sub, Name = DisplayName(me) };
+                room.Players.Add(p);
+            }
+            p.ConnectionId = Context.ConnectionId;
             room.LastActivity = DateTime.UtcNow;
         }
         await Groups.AddToGroupAsync(Context.ConnectionId, room.Code);
         await Broadcast(room);
-        return new { code = room.Code, playerId = p.Id, secret = p.Secret };
+        return new { code = room.Code, playerId = p.Id };
     }
 
-    public async Task RejoinRoom(string code, string playerId, string secret)
+    public async Task Buzz(string code)
     {
         var room = rooms.Get(code) ?? throw new HubException("That game has ended.");
-        var p = room.Players.FirstOrDefault(x => x.Id == playerId && x.Secret == secret)
-                ?? throw new HubException("Could not rejoin. Join again with your name.");
-        p.ConnectionId = Context.ConnectionId;
-        await Groups.AddToGroupAsync(Context.ConnectionId, room.Code);
-        await Broadcast(room);
-    }
-
-    public async Task Buzz(string code, string playerId, string secret)
-    {
-        var room = rooms.Get(code) ?? throw new HubException("That game has ended.");
+        var sub = UserService.GetSub(Context.User!);
         lock (room.Sync)
         {
-            var p = room.Players.FirstOrDefault(x => x.Id == playerId && x.Secret == secret);
+            var p = room.Players.FirstOrDefault(x => x.Sub == sub && x.ConnectionId == Context.ConnectionId);
             if (p is null || room.Phase != Phase.Clue || room.LockedOut.Contains(p.Id) || room.BuzzQueue.Contains(p.Id)) return;
             room.BuzzQueue.Add(p.Id);
             room.LastActivity = DateTime.UtcNow;
@@ -177,11 +174,28 @@ public class GameHub(RoomManager rooms, UserService users, AppDb db) : Hub
 
     // ---------- Helpers ----------
 
+    private async Task<AppUser> RequireSchoolUser()
+    {
+        var (me, result) = await users.ResolveAsync(Context.User!, Context.GetHttpContext());
+        if (me is null || result != AccessResult.Allowed) throw new HubException("Sign in with your school account to play.");
+        return me;
+    }
+
     private async Task<AppUser> RequireHostUser()
     {
-        var me = await users.GetOrCreateAsync(Context.User!, Context.GetHttpContext());
-        if (me is null || !me.HasAccess) throw new HubException("You need access to host a game.");
+        var me = await RequireSchoolUser();
+        if (!me.IsTeacher()) throw new HubException("Only teachers can run a live game.");
         return me;
+    }
+
+    /// <summary>First name plus last initial, from the school account. Students can't type their own name.</summary>
+    private static string DisplayName(AppUser u)
+    {
+        var name = (u.Name ?? "").Trim();
+        if (name.Length == 0 || name.Contains('@')) name = (u.Email ?? "Player").Split('@')[0];
+        var parts = name.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        var display = parts.Length > 1 ? $"{parts[0]} {char.ToUpperInvariant(parts[^1][0])}." : parts[0];
+        return display.Length > 24 ? display[..24] : display;
     }
 
     private async Task HostAction(string code, Action<Room> action)

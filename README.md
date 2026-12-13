@@ -4,7 +4,7 @@ A classroom review game: a grid of categories and point values where players pic
 
 - **Solo study:** students work through a board on their own, type answers (checked leniently, and they can override), and get a "review what you missed" list at the end.
 - **Class game:** the teacher hosts a board on the projector. Students join on their phones with a short game code and buzz in; the teacher marks answers correct or incorrect. Teams without devices can be added and scored by hand.
-- **Access control:** everyone logs in with Auth0. New accounts can't see anything until they redeem an invite code (or an admin approves them). Students joining a live class game only need the game code, which exists only while the game runs.
+- **School accounts only:** everyone signs in with Auth0, and only verified `@ortn.edu` accounts get in (checked by an Auth0 Action *and* again by the API). Teachers on an allow-list create boards and run games; everyone else is a student. Site admins, listed by email in config, manage the teacher list.
 - **Board editor:** build boards by hand or paste four columns (`Category | Points | Clue | Answer`) straight from a spreadsheet.
 
 > Original name and look on purpose. This project is not affiliated with any TV game show, and doesn't use any show's name, logo, music, or visual style.
@@ -34,53 +34,59 @@ npm install
 npm run dev
 ```
 
-With `AUTH0_DOMAIN` empty, both apps use a **developer login** (type any email; `admin@example.com` is an admin in Development). The API refuses to start outside Development without Auth0 configured.
+With `AUTH0_DOMAIN` empty, both apps use a **developer login** (type any email). In Development the allowed domain is `example.edu`: `teacher@example.edu` is a teacher, `admin@example.com` is an admin, other `@example.edu` addresses are students, and anything else is refused. The API refuses to start outside Development without Auth0 configured.
 
-Try it: log in as `admin@example.com`, open **Invites & users**, create a code, then log in as another email in a private window and redeem it. A sample science board is seeded on first run.
+## Configuration
+
+| Setting (API) | Meaning |
+| --- | --- |
+| `Access:AllowedDomains` | Email domains allowed in (default `ortn.edu`). Required. |
+| `Access:TeacherEmails` | Teachers added to the allow-list at startup. More are added on the admin page. |
+
+**No real email addresses in this repo.** It is public, so real teacher and admin addresses are set only in `/etc/study-grid/api.env` on the droplet (or added on the admin page), never in `appsettings*.json`.
+| `Access:AdminEmails` | Site admins; the only addresses allowed from outside the school domain. |
+| `Auth0:Domain`, `Auth0:Audience` | Auth0 tenant and API identifier (`https://jmsgameguides.net/api`). |
 
 ## Auth0 setup
 
-1. **Create an API** (Applications → APIs): Identifier `https://api.jmsgameguides.net` (any URI works, it is just a name). Signing algorithm RS256.
-2. **Create an application** of type *Regular Web Application*:
+The tenant is shared with obxbeachbirds, so everything Study Grid adds is scoped to its own application.
+
+1. **API:** identifier `https://jmsgameguides.net/api`, RS256.
+2. **Application** (Regular Web Application, client `zPMPiZO8LNqXCmi196ev2melODaHkWdb`):
    - Allowed Callback URLs: `https://jmsgameguides.net/auth/callback, http://localhost:3000/auth/callback`
    - Allowed Logout URLs: `https://jmsgameguides.net, http://localhost:3000`
-   - Allowed Web Origins: `https://jmsgameguides.net, http://localhost:3000`
-3. Under the API's *Machine to Machine / Application Access*, allow the application to request user tokens for the API (default for first-party apps).
-4. Optional bot reduction: disable sign-ups you don't need under Authentication → Database, enable Bot Detection under Security → Attack Protection.
-5. Fill in `frontend/.env.local` (local) or `deploy/web.env` + `deploy/api.env` (droplet) from the `.example` files.
+   - Connections: only the school's connection (Microsoft/Azure AD or Google Workspace), or passwordless email as a last resort. Turn off the family connections for this app.
+3. **Action:** create a post-login Action from [`deploy/auth0/study-grid-post-login.js`](deploy/auth0/study-grid-post-login.js) with secrets `STUDY_GRID_CLIENT_IDS` (the client id above), `ALLOWED_DOMAINS` (`ortn.edu`), `ADMIN_EMAILS`, and add it to the Login flow. It does nothing for other applications.
 
-## Deploy (DigitalOcean droplet, alongside other sites)
+## Deploy (shared DigitalOcean droplet)
 
-The app runs as two containers bound to localhost (`127.0.0.1:3180` web, `127.0.0.1:5180` API) behind the droplet's nginx, so it doesn't clash with other sites already on the box.
+Deployed like family-dashboard: systemd services behind the droplet's nginx, no Docker. The API listens on `127.0.0.1:5100`, Next.js on `127.0.0.1:3100` (with its own Node 22 under `/opt/study-grid/node`), data in `/var/lib/study-grid`, settings in `/etc/study-grid/{api,web}.env`.
 
-```bash
-git clone https://github.com/See-Bee9/study-grid.git && cd study-grid
-cp deploy/api.env.example deploy/api.env   # fill in
-cp deploy/web.env.example deploy/web.env   # fill in
-docker compose up -d --build
-sudo cp deploy/nginx-jmsgameguides.conf /etc/nginx/sites-available/jmsgameguides.net
-sudo ln -s ../sites-available/jmsgameguides.net /etc/nginx/sites-enabled/
-sudo nginx -t && sudo systemctl reload nginx
-sudo certbot --nginx -d jmsgameguides.net -d www.jmsgameguides.net
+```powershell
+# First time (needs the `do-droplet` SSH alias, same as family-dashboard):
+./scripts/deploy-droplet.ps1 -Provision -NoPublicCheck
+# then on the droplet: put AUTH0_CLIENT_SECRET in /etc/study-grid/web.env, add the admin and first teacher emails to api.env,
+# and `systemctl restart study-grid-api study-grid-web`
+
+# Every deploy after that:
+./scripts/deploy-droplet.ps1
 ```
 
-**DNS (Squarespace → Domains → jmsgameguides.net → DNS):** add an `A` record for `@` pointing to the droplet's IP, and a `CNAME` for `www` pointing to `jmsgameguides.net`. Remove Squarespace's default parking records for `@`/`www` first.
-
-The SQLite database lives in the `studygrid-data` Docker volume. Back it up with
-`docker compose cp api:/data/studygrid.db ./backup.db`.
+**DNS (Squarespace → Domains → jmsgameguides.net → DNS):** an `A` record for `@` pointing to the droplet's IP and a `CNAME` for `www` pointing to `jmsgameguides.net`. Once DNS resolves, re-run with `-Provision` to get the HTTPS certificate.
 
 ## Project layout
 
 ```
 backend/StudyGrid.Api
-  Auth/        Auth0 + dev login, user records, access filters
-  Data/        EF Core models (users, invite codes, boards) and sample seed
+  Auth/        Auth0 + dev login, school-domain and role checks
+  Data/        EF Core models (users, teacher list, boards) and sample seed
   Endpoints/   REST API (/api/me, /api/boards, /api/admin)
   Game/        In-memory live rooms + SignalR hub (/hubs/game)
 frontend/src
-  app/         Pages: dashboard, study, host, join, play, board editor, admin
+  app/         Pages: dashboard, study, host, join, play, board editor, admin, terms
   lib/         Auth0 client, API helper, SignalR helper, answer matching
-deploy/        nginx config and env templates
+deploy/        droplet scripts (systemd, nginx, provision, activate) and the Auth0 Action
+scripts/       deploy-droplet.ps1
 ```
 
 ## Known prototype limits

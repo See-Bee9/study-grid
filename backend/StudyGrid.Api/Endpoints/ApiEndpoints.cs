@@ -5,12 +5,10 @@ using StudyGrid.Api.Data;
 
 namespace StudyGrid.Api.Endpoints;
 
-public record RedeemRequest(string Code);
 public record BoardSummary(int Id, string Title, string? Subject, string? OwnerName, bool IsShared, bool IsMine, int Categories, DateTime UpdatedAt);
 public record BoardDto(int Id, string Title, string? Subject, string? OwnerName, bool IsShared, bool IsMine, BoardContent Content);
 public record SaveBoardRequest(string Title, string? Subject, bool IsShared, BoardContent Content);
-public record CreateInviteRequest(string? Code, string? Note, int MaxUses, int? ExpiresInDays);
-public record SetAccessRequest(bool HasAccess);
+public record AddTeacherRequest(string Email);
 
 public static class ApiEndpoints
 {
@@ -20,33 +18,29 @@ public static class ApiEndpoints
 
         api.MapGet("/health", () => Results.Ok(new { ok = true }));
 
-        // ---- Current user & invite redemption (signed in, access not required) ----
+        // ---- Current user: always answers for a signed-in person so the UI can explain a refusal ----
         api.MapGet("/me", async (HttpContext ctx, UserService users) =>
         {
-            var u = await users.GetOrCreateAsync(ctx.User, ctx);
-            return u is null ? Results.Unauthorized() : Results.Ok(new { u.Email, u.Name, u.HasAccess, u.IsAdmin });
+            var (u, result) = await users.ResolveAsync(ctx.User, ctx);
+            if (u is null) return Results.Unauthorized();
+            return Results.Ok(new
+            {
+                u.Email,
+                u.Name,
+                role = u.Role.ToString().ToLowerInvariant(),
+                access = result switch
+                {
+                    AccessResult.Allowed => "allowed",
+                    AccessResult.NotVerified => "email_not_verified",
+                    _ => "wrong_domain",
+                },
+                allowedDomains = users.Access.AllowedDomains,
+            });
         }).RequireAuthorization();
 
-        api.MapPost("/me/redeem", async (RedeemRequest req, HttpContext ctx, UserService users, AppDb db) =>
-        {
-            var u = await users.GetOrCreateAsync(ctx.User, ctx);
-            if (u is null) return Results.Unauthorized();
-            if (u.HasAccess) return Results.Ok(new { u.HasAccess });
-
-            var code = (req.Code ?? "").Trim().ToUpperInvariant();
-            var invite = await db.InviteCodes.FirstOrDefaultAsync(i => i.Code == code);
-            if (invite is null || !invite.IsUsable(DateTime.UtcNow))
-                return Results.Json(new { error = "That invite code isn't valid or has expired." }, statusCode: 400);
-
-            invite.Uses++;
-            u.HasAccess = true;
-            u.InviteCodeUsed = invite.Code;
-            await db.SaveChangesAsync();
-            return Results.Ok(new { u.HasAccess });
-        }).RequireAuthorization().RequireRateLimiting("redeem");
-
-        // ---- Boards (access required) ----
-        var boards = api.MapGroup("/boards").RequireAuthorization().AddEndpointFilter<RequireAccessFilter>();
+        // ---- Boards: every school user can read shared boards; teachers create and edit ----
+        var boards = api.MapGroup("/boards").RequireAuthorization().AddEndpointFilter<RequireSchoolUserFilter>();
+        var teacherOnly = new RequireRoleFilter(Role.Teacher);
 
         boards.MapGet("/", async (HttpContext ctx, AppDb db) =>
         {
@@ -61,7 +55,7 @@ public static class ApiEndpoints
         {
             var me = ctx.AppUser();
             var b = await db.Boards.FindAsync(id);
-            if (b is null || !(b.IsShared || b.OwnerSub == me.Sub || me.IsAdmin)) return Results.NotFound();
+            if (b is null || !CanRead(b, me)) return Results.NotFound();
             return Results.Ok(ToDto(b, me));
         });
 
@@ -74,79 +68,67 @@ public static class ApiEndpoints
             db.Boards.Add(b);
             await db.SaveChangesAsync();
             return Results.Ok(ToDto(b, me));
-        });
+        }).AddEndpointFilter(teacherOnly);
 
         boards.MapPut("/{id:int}", async (int id, SaveBoardRequest req, HttpContext ctx, AppDb db) =>
         {
             var me = ctx.AppUser();
             var b = await db.Boards.FindAsync(id);
-            if (b is null) return Results.NotFound();
-            if (b.OwnerSub != me.Sub && !me.IsAdmin) return Results.Forbid();
+            if (b is null || !CanRead(b, me)) return Results.NotFound();
+            if (!CanEdit(b, me)) return Results.Json(new { error = "Only the board's owner can change it." }, statusCode: 403);
             if (Validate(req) is { } err) return Results.BadRequest(new { error = err });
             Apply(b, req);
             await db.SaveChangesAsync();
             return Results.Ok(ToDto(b, me));
-        });
+        }).AddEndpointFilter(teacherOnly);
 
         boards.MapDelete("/{id:int}", async (int id, HttpContext ctx, AppDb db) =>
         {
             var me = ctx.AppUser();
             var b = await db.Boards.FindAsync(id);
-            if (b is null) return Results.NotFound();
-            if (b.OwnerSub != me.Sub && !me.IsAdmin) return Results.Forbid();
+            if (b is null || !CanRead(b, me)) return Results.NotFound();
+            if (!CanEdit(b, me)) return Results.Json(new { error = "Only the board's owner can delete it." }, statusCode: 403);
             db.Boards.Remove(b);
+            await db.SaveChangesAsync();
+            return Results.NoContent();
+        }).AddEndpointFilter(teacherOnly);
+
+        // ---- Admin: teacher allow-list and user list ----
+        var admin = api.MapGroup("/admin").RequireAuthorization()
+            .AddEndpointFilter<RequireSchoolUserFilter>().AddEndpointFilter(new RequireRoleFilter(Role.Admin));
+
+        admin.MapGet("/teachers", async (AppDb db) =>
+            await db.TeacherEmails.OrderBy(t => t.Email).ToListAsync());
+
+        admin.MapPost("/teachers", async (AddTeacherRequest req, HttpContext ctx, AppDb db, UserService users) =>
+        {
+            var email = (req.Email ?? "").Trim().ToLowerInvariant();
+            if (!users.Access.IsAllowedDomain(email))
+                return Results.BadRequest(new { error = $"Teachers need an address ending in @{string.Join(" or @", users.Access.AllowedDomains)}." });
+            if (await db.TeacherEmails.AnyAsync(t => t.Email == email)) return Results.BadRequest(new { error = "That teacher is already on the list." });
+            var t = new TeacherEmail { Email = email, AddedBy = ctx.AppUser().Email };
+            db.TeacherEmails.Add(t);
+            await db.SaveChangesAsync();
+            return Results.Ok(t);
+        });
+
+        admin.MapDelete("/teachers/{id:int}", async (int id, AppDb db) =>
+        {
+            var t = await db.TeacherEmails.FindAsync(id);
+            if (t is null) return Results.NotFound();
+            db.TeacherEmails.Remove(t);
             await db.SaveChangesAsync();
             return Results.NoContent();
         });
 
-        // ---- Admin ----
-        var admin = api.MapGroup("/admin").RequireAuthorization()
-            .AddEndpointFilter<RequireAccessFilter>().AddEndpointFilter<RequireAdminFilter>();
-
-        admin.MapGet("/invites", async (AppDb db) =>
-            await db.InviteCodes.OrderByDescending(i => i.CreatedAt).ToListAsync());
-
-        admin.MapPost("/invites", async (CreateInviteRequest req, HttpContext ctx, AppDb db) =>
-        {
-            var code = string.IsNullOrWhiteSpace(req.Code) ? NewCode(8) : req.Code.Trim().ToUpperInvariant();
-            if (await db.InviteCodes.AnyAsync(i => i.Code == code)) return Results.BadRequest(new { error = "That code already exists." });
-            var invite = new InviteCode
-            {
-                Code = code,
-                Note = req.Note,
-                MaxUses = Math.Max(0, req.MaxUses),
-                ExpiresAt = req.ExpiresInDays is > 0 ? DateTime.UtcNow.AddDays(req.ExpiresInDays.Value) : null,
-                CreatedBy = ctx.AppUser().Email,
-            };
-            db.InviteCodes.Add(invite);
-            await db.SaveChangesAsync();
-            return Results.Ok(invite);
-        });
-
-        admin.MapPost("/invites/{id:int}/deactivate", async (int id, AppDb db) =>
-        {
-            var i = await db.InviteCodes.FindAsync(id);
-            if (i is null) return Results.NotFound();
-            i.Active = false;
-            await db.SaveChangesAsync();
-            return Results.Ok(i);
-        });
-
         admin.MapGet("/users", async (AppDb db) =>
-            await db.Users.OrderByDescending(u => u.LastSeenAt)
-                .Select(u => new { u.Id, u.Email, u.Name, u.HasAccess, u.IsAdmin, u.InviteCodeUsed, u.CreatedAt, u.LastSeenAt })
-                .ToListAsync());
-
-        admin.MapPost("/users/{id:int}/access", async (int id, SetAccessRequest req, AppDb db) =>
-        {
-            var u = await db.Users.FindAsync(id);
-            if (u is null) return Results.NotFound();
-            if (u.IsAdmin) return Results.BadRequest(new { error = "Admins always have access." });
-            u.HasAccess = req.HasAccess;
-            await db.SaveChangesAsync();
-            return Results.Ok(new { u.Id, u.HasAccess });
-        });
+            (await db.Users.ToListAsync())
+                .OrderByDescending(u => u.LastSeenAt)
+                .Select(u => new { u.Id, u.Email, u.Name, role = u.Role.ToString().ToLowerInvariant(), u.CreatedAt, u.LastSeenAt }));
     }
+
+    private static bool CanRead(Board b, AppUser me) => b.IsShared || b.OwnerSub == me.Sub || me.IsAdmin();
+    private static bool CanEdit(Board b, AppUser me) => b.OwnerSub == me.Sub || me.IsAdmin();
 
     private static BoardDto ToDto(Board b, AppUser me) =>
         new(b.Id, b.Title, b.Subject, b.OwnerName, b.IsShared, b.OwnerSub == me.Sub, b.GetContent());

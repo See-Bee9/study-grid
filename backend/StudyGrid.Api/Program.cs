@@ -1,4 +1,3 @@
-using System.Threading.RateLimiting;
 using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.HttpOverrides;
@@ -53,18 +52,10 @@ builder.Services.AddAuthorization();
 
 builder.Services.AddHttpClient();
 builder.Services.AddScoped<UserService>();
-builder.Services.AddScoped<RequireAccessFilter>();
+builder.Services.AddScoped<RequireSchoolUserFilter>();
 builder.Services.AddSingleton<RoomManager>();
 builder.Services.AddHostedService<RoomCleanup>();
 builder.Services.AddSignalR();
-
-builder.Services.AddRateLimiter(o =>
-{
-    o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-    o.AddPolicy("redeem", ctx => RateLimitPartition.GetFixedWindowLimiter(
-        ctx.User.FindFirst("sub")?.Value ?? ctx.Connection.RemoteIpAddress?.ToString() ?? "anon",
-        _ => new FixedWindowRateLimiterOptions { PermitLimit = 5, Window = TimeSpan.FromMinutes(1) }));
-});
 
 var corsOrigins = (config["Cors:Origins"] ?? "http://localhost:3000").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
 builder.Services.AddCors(o => o.AddDefaultPolicy(p => p.WithOrigins(corsOrigins).AllowAnyHeader().AllowAnyMethod().AllowCredentials()));
@@ -83,6 +74,9 @@ using (var scope = app.Services.CreateScope())
     var db = scope.ServiceProvider.GetRequiredService<AppDb>();
     await db.Database.EnsureCreatedAsync();
     await Seed.RunAsync(db);
+    var access = app.Configuration.GetSection("Access").Get<AccessOptions>() ?? new AccessOptions();
+    if (access.AllowedDomains.Length == 0) throw new InvalidOperationException("Access:AllowedDomains must list at least one email domain.");
+    await UserService.SeedTeachersAsync(db, access);
 }
 
 if (devAuth) app.Logger.LogWarning("Auth0 is not configured: using DEV authentication (Bearer dev:<email>). Development only.");
@@ -91,7 +85,6 @@ app.UseForwardedHeaders();
 app.UseCors();
 app.UseAuthentication();
 app.UseAuthorization();
-app.UseRateLimiter();
 
 app.MapApi();
 app.MapHub<GameHub>("/hubs/game");

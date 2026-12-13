@@ -1,0 +1,28 @@
+[Unit]
+Description=Study Grid web (Next.js)
+After=network-online.target study-grid-api.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=studygrid
+Group=studygrid
+WorkingDirectory=/opt/study-grid/current/web
+ExecStart=/opt/study-grid/node/bin/node server.js
+EnvironmentFile=/etc/study-grid/web.env
+Environment=NODE_ENV=production
+Environment=PORT=3100
+Environment=HOSTNAME=127.0.0.1
+Environment=API_URL=http://127.0.0.1:5100
+Environment=APP_BASE_URL=https://jmsgameguides.net
+Restart=always
+RestartSec=5
+SyslogIdentifier=study-grid-web
+
+NoNewPrivileges=true
+PrivateTmp=true
+ProtectSystem=strict
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target
