@@ -7,8 +7,8 @@ public enum Phase { Board, Clue, Reveal }
 public class Player
 {
     public required string Id { get; init; }
-    /// <summary>Signed-in account behind this player; null for host-added teams with no device.</summary>
-    public string? Sub { get; init; }
+    /// <summary>Secret the player's browser keeps so it can rejoin after a refresh. Null for host-added teams.</summary>
+    public string? Key { get; init; }
     public required string Name { get; set; }
     public int Score { get; set; }
     /// <summary>Teams added by the host that have no device of their own.</summary>
@@ -24,6 +24,8 @@ public class Room
     public required string BoardTitle { get; init; }
     public required BoardContent Board { get; init; }
     public List<Player> Players { get; } = [];
+    /// <summary>The class list the teacher pasted in. When set, students pick their name from it.</summary>
+    public List<string>? Roster { get; set; }
     public HashSet<string> UsedClues { get; } = [];
     public Phase Phase { get; set; } = Phase.Board;
     public int? CurCat { get; set; }
@@ -37,6 +39,14 @@ public class Room
     public Clue? Current => CurCat is int c && CurClue is int i ? Board.Categories[c].Clues[i] : null;
 
     public static string ClueKey(int cat, int clue) => $"{cat}:{clue}";
+
+    /// <summary>What a student sees before joining: the board name and which class-list names are still free.</summary>
+    public object Lobby() => new
+    {
+        code = Code,
+        boardTitle = BoardTitle,
+        roster = Roster?.Select(n => new { name = n, taken = Players.Any(p => p.Name.Equals(n, StringComparison.OrdinalIgnoreCase)) }),
+    };
 
     public object ToView(bool forHost)
     {
@@ -61,6 +71,7 @@ public class Room
                 prompt = current.Prompt,
                 answer = forHost || Phase == Phase.Reveal ? current.Answer : null,
             },
+            roster = forHost ? Roster : null,
             buzzQueue = BuzzQueue,
             lockedOut = LockedOut,
             answeredBy = AnsweredBy,

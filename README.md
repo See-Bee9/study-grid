@@ -3,8 +3,8 @@
 A classroom review game: a grid of categories and point values where players pick a square, see a clue, and give the answer. Built for [jmsgameguides.net](https://jmsgameguides.net).
 
 - **Solo study:** students work through a board on their own, type answers (checked leniently, and they can override), and get a "review what you missed" list at the end.
-- **Class game:** the teacher hosts a board on the projector. Students join on their phones with a short game code and buzz in; the teacher marks answers correct or incorrect. Teams without devices can be added and scored by hand.
-- **School accounts only:** everyone signs in with Auth0, and only verified `@ortn.edu` accounts get in (checked by an Auth0 Action *and* again by the API). Teachers on an allow-list create boards and run games; everyone else is a student. Site admins, listed by email in config, manage the teacher list.
+- **Class game:** the teacher hosts a board from their laptop. Students join on their own laptops with a short game code, pick their name from the teacher's class list (or type one), see each clue on their screen, and buzz in. The teacher marks answers correct or incorrect. Teams without devices can be added and scored by hand.
+- **No student accounts:** students never sign in and the site stores nothing about them. Teachers have accounts created from **invite links**: the site admin makes a link on the admin page, emails it to the teacher by hand, and the teacher picks a username and password. Links work once and expire after 7 days. Forgotten passwords get a reset link the same way. No email service or outside login provider is involved.
 - **Board editor:** build boards by hand or paste four columns (`Category | Points | Clue | Answer`) straight from a spreadsheet.
 
 > Original name and look on purpose. This project is not affiliated with any TV game show, and doesn't use any show's name, logo, music, or visual style.
@@ -13,10 +13,10 @@ A classroom review game: a grid of categories and point values where players pic
 
 | Part | Tech |
 | --- | --- |
-| `backend/StudyGrid.Api` | ASP.NET Core (.NET 10) minimal API, EF Core + SQLite, SignalR for live games, Auth0 JWT validation |
-| `frontend` | Next.js 16 (App Router, React 19), `@auth0/nextjs-auth0` v4, `@microsoft/signalr` |
+| `backend/StudyGrid.Api` | ASP.NET Core (.NET 10) minimal API, EF Core + SQLite, SignalR for live games, teacher accounts (PBKDF2 password hashes, HMAC-signed session tokens) |
+| `frontend` | Next.js 16 (App Router, React 19), `@microsoft/signalr` |
 
-The browser never holds an API token for normal requests: Next.js route `/api/backend/*` forwards calls to the .NET API with the user's Auth0 access token. The live-game host screen gets a short-lived token from `/api/token` to open its SignalR connection.
+The teacher's session token lives in an httpOnly cookie. Next.js route `/api/backend/*` forwards calls to the .NET API with it; the host screen gets it from `/api/token` to open its SignalR connection. Accounts lock for 15 minutes after 5 wrong passwords, and sign-in is rate limited per IP.
 
 ## Run locally
 
@@ -29,34 +29,26 @@ dotnet run
 
 # Web on http://localhost:3000
 cd frontend
-cp .env.example .env.local   # leave AUTH0_DOMAIN empty for local dev
+cp .env.example .env.local
 npm install
 npm run dev
+
+# First admin account: prints a one-time invite link
+cd backend/StudyGrid.Api
+dotnet run -- create-admin-invite
 ```
 
-With `AUTH0_DOMAIN` empty, both apps use a **developer login** (type any email). In Development the allowed domain is `example.edu`: `teacher@example.edu` is a teacher, `admin@example.com` is an admin, other `@example.edu` addresses are students, and anything else is refused. The API refuses to start outside Development without Auth0 configured.
+In Development the API uses a built-in signing key. It refuses to start elsewhere without `Auth:SigningKey`.
 
 ## Configuration
 
 | Setting (API) | Meaning |
 | --- | --- |
-| `Access:AllowedDomains` | Email domains allowed in (default `ortn.edu`). Required. |
-| `Access:TeacherEmails` | Teachers added to the allow-list at startup. More are added on the admin page. |
+| `Auth:SigningKey` | Secret for session tokens, 32+ characters. Generated on the droplet by `provision.sh`; never in the repo. |
+| `Auth:PublicUrl` | Site address used in invite links (`https://jmsgameguides.net`). |
+| `Auth:SessionHours`, `Auth:InviteDays` | Sign-in length (12) and invite-link lifetime (7). |
 
-**No real email addresses in this repo.** It is public, so real teacher and admin addresses are set only in `/etc/study-grid/api.env` on the droplet (or added on the admin page), never in `appsettings*.json`.
-| `Access:AdminEmails` | Site admins; the only addresses allowed from outside the school domain. |
-| `Auth0:Domain`, `Auth0:Audience` | Auth0 tenant and API identifier (`https://jmsgameguides.net/api`). |
-
-## Auth0 setup
-
-The tenant is shared with obxbeachbirds, so everything Study Grid adds is scoped to its own application.
-
-1. **API:** identifier `https://jmsgameguides.net/api`, RS256.
-2. **Application** (Regular Web Application, client `zPMPiZO8LNqXCmi196ev2melODaHkWdb`):
-   - Allowed Callback URLs: `https://jmsgameguides.net/auth/callback, http://localhost:3000/auth/callback`
-   - Allowed Logout URLs: `https://jmsgameguides.net, http://localhost:3000`
-   - Connections: only the school's connection (Microsoft/Azure AD or Google Workspace), or passwordless email as a last resort. Turn off the family connections for this app.
-3. **Action:** create a post-login Action from [`deploy/auth0/study-grid-post-login.js`](deploy/auth0/study-grid-post-login.js) with secrets `STUDY_GRID_CLIENT_IDS` (the client id above), `ALLOWED_DOMAINS` (`ortn.edu`), `ADMIN_EMAILS`, and add it to the Login flow. It does nothing for other applications.
+**No real email addresses or secrets in this repo.** It is public.
 
 ## Deploy (shared DigitalOcean droplet)
 
@@ -65,8 +57,8 @@ Deployed like family-dashboard: systemd services behind the droplet's nginx, no 
 ```powershell
 # First time (needs the `do-droplet` SSH alias, same as family-dashboard):
 ./scripts/deploy-droplet.ps1 -Provision -NoPublicCheck
-# then on the droplet: put AUTH0_CLIENT_SECRET in /etc/study-grid/web.env, add the admin and first teacher emails to api.env,
-# and `systemctl restart study-grid-api study-grid-web`
+# then once, on the droplet, get the link for the site admin account:
+#   sudo study-grid-admin-invite
 
 # Every deploy after that:
 ./scripts/deploy-droplet.ps1
@@ -78,14 +70,14 @@ Deployed like family-dashboard: systemd services behind the droplet's nginx, no 
 
 ```
 backend/StudyGrid.Api
-  Auth/        Auth0 + dev login, school-domain and role checks
-  Data/        EF Core models (users, teacher list, boards) and sample seed
-  Endpoints/   REST API (/api/me, /api/boards, /api/admin)
+  Auth/        teacher accounts, invite links, session tokens
+  Data/        EF Core models (accounts, invites, boards) and sample seed
+  Endpoints/   REST API (/api/auth, /api/me, /api/boards, /api/admin)
   Game/        In-memory live rooms + SignalR hub (/hubs/game)
 frontend/src
-  app/         Pages: dashboard, study, host, join, play, board editor, admin, terms
-  lib/         Auth0 client, API helper, SignalR helper, answer matching
-deploy/        droplet scripts (systemd, nginx, provision, activate) and the Auth0 Action
+  app/         Pages: home, login, invite, study, host, join, play, board editor, admin, terms
+  lib/         session cookie, API helper, SignalR helper, answer matching
+deploy/        droplet scripts (systemd, nginx, provision, activate, admin invite)
 scripts/       deploy-droplet.ps1
 ```
 

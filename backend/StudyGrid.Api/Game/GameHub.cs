@@ -1,4 +1,4 @@
-using Microsoft.AspNetCore.Authorization;
+using System.Security.Cryptography;
 using Microsoft.AspNetCore.SignalR;
 using StudyGrid.Api.Auth;
 using StudyGrid.Api.Data;
@@ -6,11 +6,10 @@ using StudyGrid.Api.Data;
 namespace StudyGrid.Api.Game;
 
 /// <summary>
-/// Live classroom games. Everyone must be signed in with a verified school account.
-/// Teachers host; students join with the room code. A student's name comes from their account.
+/// Live classroom games. Teachers (signed in) host; students join with the room code and a name,
+/// picked from the teacher's class list when there is one. Students have no accounts.
 /// </summary>
-[Authorize]
-public class GameHub(RoomManager rooms, UserService users, AppDb db) : Hub
+public class GameHub(RoomManager rooms, Accounts accounts, AppDb db) : Hub
 {
     private const int MaxPlayers = 60;
 
@@ -48,6 +47,15 @@ public class GameHub(RoomManager rooms, UserService users, AppDb db) : Hub
         name = Clean(name);
         if (room.Players.Count >= MaxPlayers) throw new HubException("Room is full.");
         room.Players.Add(new Player { Id = NewId(), Name = name, IsLocal = true });
+    });
+
+    /// <summary>Sets the class list students pick their names from. An empty list lets students type a name.</summary>
+    public Task SetRoster(string code, string[] names) => HostAction(code, room =>
+    {
+        var list = (names ?? []).Select(n => (n ?? "").Trim()).Where(n => n.Length > 0)
+            .Select(n => n.Length > 24 ? n[..24] : n)
+            .DistinctBy(n => n.ToLowerInvariant()).Take(MaxPlayers).ToList();
+        room.Roster = list.Count > 0 ? list : null;
     });
 
     public Task RemovePlayer(string code, string playerId) => HostAction(code, room =>
@@ -117,19 +125,37 @@ public class GameHub(RoomManager rooms, UserService users, AppDb db) : Hub
 
     // ---------- Players (no sign-in needed) ----------
 
-    /// <summary>Joins (or rejoins after a refresh) as the signed-in student.</summary>
-    public async Task<object> JoinRoom(string code)
+    /// <summary>Board name and the class list (with names already taken), shown before a student joins.</summary>
+    public object PeekRoom(string code)
     {
-        var me = await RequireSchoolUser();
         var room = rooms.Get(code) ?? throw new HubException("No game with that code. Check with your teacher.");
-        Player p;
+        lock (room.Sync) return room.Lobby();
+    }
+
+    /// <summary>
+    /// Joins with a name, or rejoins after a refresh with the key the browser kept from its first join.
+    /// </summary>
+    public async Task<object> JoinRoom(string code, string? name, string? key)
+    {
+        var room = rooms.Get(code) ?? throw new HubException("No game with that code. Check with your teacher.");
+        Player? p;
         lock (room.Sync)
         {
-            p = room.Players.FirstOrDefault(x => x.Sub == me.Sub)!;
+            p = string.IsNullOrEmpty(key) ? null : room.Players.FirstOrDefault(x => x.Key == key);
             if (p is null)
             {
+                var wanted = CleanPlayerName(name);
+                if (room.Roster is { } roster)
+                {
+                    wanted = roster.FirstOrDefault(n => n.Equals(wanted, StringComparison.OrdinalIgnoreCase))
+                        ?? throw new HubException("Pick your name from the class list.");
+                }
+                if (room.Players.Any(x => x.Name.Equals(wanted, StringComparison.OrdinalIgnoreCase)))
+                    throw new HubException(room.Roster is null
+                        ? "Someone already has that name. Add your last initial."
+                        : "That name is already taken. If it's you, ask your teacher to remove it so you can rejoin.");
                 if (room.Players.Count >= MaxPlayers) throw new HubException("This game is full.");
-                p = new Player { Id = NewId(), Sub = me.Sub, Name = DisplayName(me) };
+                p = new Player { Id = NewId(), Key = NewKey(), Name = wanted };
                 room.Players.Add(p);
             }
             p.ConnectionId = Context.ConnectionId;
@@ -137,16 +163,15 @@ public class GameHub(RoomManager rooms, UserService users, AppDb db) : Hub
         }
         await Groups.AddToGroupAsync(Context.ConnectionId, room.Code);
         await Broadcast(room);
-        return new { code = room.Code, playerId = p.Id };
+        return new { code = room.Code, playerId = p.Id, key = p.Key, name = p.Name };
     }
 
     public async Task Buzz(string code)
     {
         var room = rooms.Get(code) ?? throw new HubException("That game has ended.");
-        var sub = UserService.GetSub(Context.User!);
         lock (room.Sync)
         {
-            var p = room.Players.FirstOrDefault(x => x.Sub == sub && x.ConnectionId == Context.ConnectionId);
+            var p = room.Players.FirstOrDefault(x => x.ConnectionId == Context.ConnectionId);
             if (p is null || room.Phase != Phase.Clue || room.LockedOut.Contains(p.Id) || room.BuzzQueue.Contains(p.Id)) return;
             room.BuzzQueue.Add(p.Id);
             room.LastActivity = DateTime.UtcNow;
@@ -174,29 +199,25 @@ public class GameHub(RoomManager rooms, UserService users, AppDb db) : Hub
 
     // ---------- Helpers ----------
 
-    private async Task<AppUser> RequireSchoolUser()
-    {
-        var (me, result) = await users.ResolveAsync(Context.User!, Context.GetHttpContext());
-        if (me is null || result != AccessResult.Allowed) throw new HubException("Sign in with your school account to play.");
-        return me;
-    }
-
     private async Task<AppUser> RequireHostUser()
     {
-        var me = await RequireSchoolUser();
-        if (!me.IsTeacher()) throw new HubException("Only teachers can run a live game.");
+        var me = await accounts.FromPrincipalAsync(Context.User!);
+        if (me is null) throw new HubException("Sign in as a teacher to run a live game.");
         return me;
     }
 
-    /// <summary>First name plus last initial, from the school account. Students can't type their own name.</summary>
-    private static string DisplayName(AppUser u)
+    /// <summary>Letters, spaces and simple punctuation only, 1 to 24 characters.</summary>
+    private static string CleanPlayerName(string? name)
     {
-        var name = (u.Name ?? "").Trim();
-        if (name.Length == 0 || name.Contains('@')) name = (u.Email ?? "Player").Split('@')[0];
-        var parts = name.Split(' ', StringSplitOptions.RemoveEmptyEntries);
-        var display = parts.Length > 1 ? $"{parts[0]} {char.ToUpperInvariant(parts[^1][0])}." : parts[0];
-        return display.Length > 24 ? display[..24] : display;
+        name = string.Join(' ', (name ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries));
+        if (name.Length == 0) throw new HubException("Enter your name.");
+        if (name.Length > 24) throw new HubException("Use a shorter name (24 letters at most).");
+        if (!name.All(c => char.IsLetter(c) || c is ' ' or '.' or '-' or '\''))
+            throw new HubException("Use letters only in your name.");
+        return name;
     }
+
+    private static string NewKey() => Convert.ToHexString(RandomNumberGenerator.GetBytes(16));
 
     private async Task HostAction(string code, Action<Room> action)
     {

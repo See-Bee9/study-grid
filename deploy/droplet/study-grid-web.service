@@ -14,7 +14,6 @@ Environment=NODE_ENV=production
 Environment=PORT=3100
 Environment=HOSTNAME=127.0.0.1
 Environment=API_URL=http://127.0.0.1:5100
-Environment=APP_BASE_URL=https://jmsgameguides.net
 Restart=always
 RestartSec=5
 SyslogIdentifier=study-grid-web

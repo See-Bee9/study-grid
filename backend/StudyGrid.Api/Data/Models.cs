@@ -2,28 +2,48 @@ using System.Text.Json;
 
 namespace StudyGrid.Api.Data;
 
-public enum Role { Student, Teacher, Admin }
+public enum Role { Teacher, Admin }
 
+/// <summary>A teacher or site admin. Students have no accounts.</summary>
 public class AppUser
 {
     public int Id { get; set; }
-    /// <summary>Auth0 subject (e.g. "auth0|abc123" or "google-oauth2|...").</summary>
-    public required string Sub { get; set; }
-    public string? Email { get; set; }
-    public string? Name { get; set; }
-    public bool EmailVerified { get; set; }
-    public Role Role { get; set; } = Role.Student;
+    /// <summary>Stable id used as the board owner and in session tokens.</summary>
+    public string Sub { get; set; } = "u_" + Guid.NewGuid().ToString("N");
+    /// <summary>Sign-in name, stored lowercase.</summary>
+    public required string Username { get; set; }
+    public required string DisplayName { get; set; }
+    public required string PasswordHash { get; set; }
+    public Role Role { get; set; } = Role.Teacher;
+    public bool Disabled { get; set; }
+    /// <summary>Bumped on password reset or disable, which ends every existing session.</summary>
+    public int SessionVersion { get; set; }
+    public int FailedLogins { get; set; }
+    public DateTime? LockedUntil { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
-    public DateTime LastSeenAt { get; set; } = DateTime.UtcNow;
+    public DateTime? LastSeenAt { get; set; }
 }
 
-/// <summary>Teacher allow-list entry. Teachers may create boards and run live games.</summary>
-public class TeacherEmail
+/// <summary>
+/// A single-use link the site admin sends to a teacher by hand. Either creates a new account
+/// or (when ForUserId is set) lets an existing account choose a new password.
+/// Only a hash of the token is stored.
+/// </summary>
+public class Invite
 {
     public int Id { get; set; }
-    public required string Email { get; set; }
-    public string? AddedBy { get; set; }
+    public required string TokenHash { get; set; }
+    public Role Role { get; set; } = Role.Teacher;
+    /// <summary>Who it's for, as the admin wrote it (e.g. "Mrs. Estep"). Shown on the admin page only.</summary>
+    public string? Note { get; set; }
+    public int? ForUserId { get; set; }
+    public string? CreatedBy { get; set; }
     public DateTime CreatedAt { get; set; } = DateTime.UtcNow;
+    public DateTime ExpiresAt { get; set; }
+    public DateTime? UsedAt { get; set; }
+    public DateTime? RevokedAt { get; set; }
+
+    public bool IsOpen(DateTime now) => UsedAt is null && RevokedAt is null && ExpiresAt > now;
 }
 
 public class Board

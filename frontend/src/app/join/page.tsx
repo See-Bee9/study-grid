@@ -10,7 +10,7 @@ export default function JoinPage() {
     <div className="card narrow">
       <div className="eyebrow">Class game</div>
       <h2 style={{ marginTop: 6 }}>Join your class</h2>
-      <p className="muted">Enter the code on your teacher&apos;s screen. You&apos;ll sign in with your school account if you haven&apos;t already.</p>
+      <p className="muted">Enter the code on your teacher&apos;s screen. No account needed.</p>
       <form className="stack" onSubmit={(e) => { e.preventDefault(); if (code.trim()) router.push(`/play/${code.trim().toUpperCase()}`); }}>
         <div>
           <label htmlFor="code">Game code</label>

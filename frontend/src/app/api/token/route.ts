@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { getApiToken } from "@/lib/auth0";
+import { getApiToken } from "@/lib/session";
 
 /** Gives the browser a short-lived API token so the host screen can open the live-game connection. */
 export async function GET() {

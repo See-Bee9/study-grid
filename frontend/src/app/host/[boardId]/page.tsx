@@ -13,6 +13,8 @@ export default function HostPage() {
   const [state, setState] = useState<RoomState | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [teamName, setTeamName] = useState("");
+  const [rosterText, setRosterText] = useState("");
+  const [rosterOpen, setRosterOpen] = useState(false);
   const [ended, setEnded] = useState(false);
 
   useEffect(() => {
@@ -103,6 +105,34 @@ export default function HostPage() {
           </div>
         </div>
       )}
+
+      <div className="card stack" style={{ gap: 10 }}>
+        <div className="row" style={{ justifyContent: "space-between" }}>
+          <div>
+            <h3 style={{ margin: 0 }}>Class list</h3>
+            <span className="muted" style={{ fontSize: ".9rem" }}>
+              {state.roster ? `${state.roster.length} names. Students tap their name to join.` : "None yet. Students type their own names. Paste your class list so they pick from it instead."}
+            </span>
+          </div>
+          <button className="btn small ghost" onClick={() => { setRosterText((state.roster ?? []).join("\n")); setRosterOpen((o) => !o); }}>
+            {rosterOpen ? "Close" : state.roster ? "Edit list" : "Add class list"}
+          </button>
+        </div>
+        {rosterOpen && (
+          <form className="stack" onSubmit={(e) => {
+            e.preventDefault();
+            const names = rosterText.split(/[\n,]/).map((n) => n.trim()).filter(Boolean);
+            call("SetRoster", names);
+            setRosterOpen(false);
+          }}>
+            <textarea rows={6} value={rosterText} onChange={(e) => setRosterText(e.target.value)} placeholder={"One name per line, e.g.\nSam R.\nJordan T."} />
+            <div className="row">
+              <button className="btn small">Save list</button>
+              <span className="muted" style={{ fontSize: ".85rem" }}>First name and last initial is plenty. Clear the box to let students type names.</span>
+            </div>
+          </form>
+        )}
+      </div>
 
       <div className="stack" style={{ gap: 8 }}>
         <h3 style={{ margin: 0 }}>Players &amp; teams ({state.players.length})</h3>

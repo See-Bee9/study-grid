@@ -29,31 +29,19 @@ install_node() {
     rm -rf "$tmp"
 }
 
-# Written once, never overwritten: the Auth0 secrets are added by hand (see README).
+# Written once, never overwritten. The signing key is generated here and never leaves the droplet.
 write_env_files() {
     if [ ! -f "$ENV_DIR/api.env" ]; then
         cat > "$ENV_DIR/api.env" <<'ENV'
-Auth0__Domain=dev-cckukjp5in8bnz8o.us.auth0.com
-Auth0__Audience=https://jmsgameguides.net/api
+Auth__PublicUrl=https://jmsgameguides.net
+Auth__SigningKey=
 Cors__Origins=https://jmsgameguides.net
-Access__AllowedDomains__0=ortn.edu
-# Real addresses live only here on the droplet, never in the public repo.
-# The first teacher (more can be added on the admin page):
-# Access__TeacherEmails__0=
-# Personal admin addresses allowed in from outside the school domain:
-# Access__AdminEmails__0=
 ENV
+        sed -i "s/^Auth__SigningKey=$/Auth__SigningKey=$(openssl rand -hex 32)/" "$ENV_DIR/api.env"
     fi
     if [ ! -f "$ENV_DIR/web.env" ]; then
-        cat > "$ENV_DIR/web.env" <<'ENV'
-AUTH0_DOMAIN=dev-cckukjp5in8bnz8o.us.auth0.com
-AUTH0_CLIENT_ID=zPMPiZO8LNqXCmi196ev2melODaHkWdb
-AUTH0_AUDIENCE=https://jmsgameguides.net/api
-# Fill these two in by hand:
-AUTH0_CLIENT_SECRET=
-AUTH0_SECRET=
-ENV
-        sed -i "s/^AUTH0_SECRET=$/AUTH0_SECRET=$(openssl rand -hex 32)/" "$ENV_DIR/web.env"
+        # Nothing secret here today; kept so settings can be added without editing the unit file.
+        echo "# Extra settings for the Next.js server" > "$ENV_DIR/web.env"
     fi
     chown root:"$APP_USER" "$ENV_DIR"/*.env
     chmod 640 "$ENV_DIR"/*.env
@@ -62,6 +50,7 @@ ENV
 install_services() {
     install -m 644 "$HERE/study-grid-api.service" /etc/systemd/system/
     install -m 644 "$HERE/study-grid-web.service" /etc/systemd/system/
+    install -m 755 "$HERE/create-admin-invite.sh" /usr/local/bin/study-grid-admin-invite
     systemctl daemon-reload
     # Enabled, not started: activate.sh starts them once a release is in place.
     systemctl enable study-grid-api study-grid-web >/dev/null
@@ -97,4 +86,4 @@ write_env_files
 install_services
 install_nginx_site
 issue_certificate
-echo "Provisioned. Remember to fill AUTH0_CLIENT_SECRET in $ENV_DIR/web.env."
+echo "Provisioned. First time only, after the first deploy: run 'sudo study-grid-admin-invite' for the site admin link."

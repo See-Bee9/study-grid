@@ -9,7 +9,6 @@
     "lint": "eslint"
   },
   "dependencies": {
-    "@auth0/nextjs-auth0": "^4.34.0",
     "@microsoft/signalr": "^10.0.11",
     "next": "16.5.1",
     "react": "19.3.1",

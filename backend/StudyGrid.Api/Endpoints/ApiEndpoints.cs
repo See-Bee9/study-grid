@@ -8,7 +8,9 @@ namespace StudyGrid.Api.Endpoints;
 public record BoardSummary(int Id, string Title, string? Subject, string? OwnerName, bool IsShared, bool IsMine, int Categories, DateTime UpdatedAt);
 public record BoardDto(int Id, string Title, string? Subject, string? OwnerName, bool IsShared, bool IsMine, BoardContent Content);
 public record SaveBoardRequest(string Title, string? Subject, bool IsShared, BoardContent Content);
-public record AddTeacherRequest(string Email);
+public record LoginRequest(string? Username, string? Password);
+public record RedeemRequest(string? Username, string? DisplayName, string? Password);
+public record CreateInviteRequest(string? Note, bool Admin);
 
 public static class ApiEndpoints
 {
@@ -18,42 +20,57 @@ public static class ApiEndpoints
 
         api.MapGet("/health", () => Results.Ok(new { ok = true }));
 
-        // ---- Current user: always answers for a signed-in person so the UI can explain a refusal ----
-        api.MapGet("/me", async (HttpContext ctx, UserService users) =>
-        {
-            var (u, result) = await users.ResolveAsync(ctx.User, ctx);
-            if (u is null) return Results.Unauthorized();
-            return Results.Ok(new
-            {
-                u.Email,
-                u.Name,
-                role = u.Role.ToString().ToLowerInvariant(),
-                access = result switch
-                {
-                    AccessResult.Allowed => "allowed",
-                    AccessResult.NotVerified => "email_not_verified",
-                    _ => "wrong_domain",
-                },
-                allowedDomains = users.Access.AllowedDomains,
-            });
-        }).RequireAuthorization();
+        // ---- Sign-in (teachers and the site admin; students never sign in) ----
+        var auth = api.MapGroup("/auth").RequireRateLimiting("sign-in");
 
-        // ---- Boards: every school user can read shared boards; teachers create and edit ----
-        var boards = api.MapGroup("/boards").RequireAuthorization().AddEndpointFilter<RequireSchoolUserFilter>();
-        var teacherOnly = new RequireRoleFilter(Role.Teacher);
-
-        boards.MapGet("/", async (HttpContext ctx, AppDb db) =>
+        auth.MapPost("/login", async (LoginRequest req, Accounts accounts) =>
         {
-            var me = ctx.AppUser();
-            var list = await db.Boards.Where(b => b.IsShared || b.OwnerSub == me.Sub)
-                .OrderByDescending(b => b.UpdatedAt).ToListAsync();
-            return list.Select(b => new BoardSummary(b.Id, b.Title, b.Subject, b.OwnerName, b.IsShared,
-                b.OwnerSub == me.Sub, b.GetContent().Categories.Count, b.UpdatedAt));
+            var r = await accounts.LoginAsync(req.Username, req.Password);
+            return r.Token is null ? Results.Json(new { error = r.Error }, statusCode: 401) : Results.Ok(Session(r));
         });
 
-        boards.MapGet("/{id:int}", async (int id, HttpContext ctx, AppDb db) =>
+        auth.MapGet("/invite/{token}", async (string token, Accounts accounts, AppDb db) =>
         {
-            var me = ctx.AppUser();
+            var invite = await accounts.FindOpenInviteAsync(token);
+            if (invite is null) return Results.NotFound(new { error = "This link has expired or was already used. Ask the site admin for a new one." });
+            var forUser = invite.ForUserId is int id ? await db.Users.FindAsync(id) : null;
+            return Results.Ok(new
+            {
+                kind = forUser is null ? "create" : "reset",
+                role = invite.Role.ToString().ToLowerInvariant(),
+                username = forUser?.Username,
+                displayName = forUser?.DisplayName,
+                expiresAt = invite.ExpiresAt,
+            });
+        });
+
+        auth.MapPost("/invite/{token}", async (string token, RedeemRequest req, Accounts accounts) =>
+        {
+            var r = await accounts.RedeemAsync(token, req.Username, req.DisplayName, req.Password);
+            return r.Token is null ? Results.BadRequest(new { error = r.Error }) : Results.Ok(Session(r));
+        });
+
+        api.MapGet("/me", (HttpContext ctx) => Results.Ok(Me(ctx.AppUser())))
+            .AddEndpointFilter(new RequireAccountFilter(Role.Teacher));
+
+        // ---- Boards: anyone can read shared boards (solo study needs no account); teachers create and edit ----
+        var boards = api.MapGroup("/boards");
+        var teacherOnly = new RequireAccountFilter(Role.Teacher);
+
+        boards.MapGet("/", async (HttpContext ctx, AppDb db, Accounts accounts) =>
+        {
+            var me = await accounts.FromPrincipalAsync(ctx.User);
+            var mine = me?.Sub ?? "";
+            var all = me?.IsAdmin() == true;
+            var list = await db.Boards.Where(b => b.IsShared || b.OwnerSub == mine || all)
+                .OrderByDescending(b => b.UpdatedAt).ToListAsync();
+            return list.Select(b => new BoardSummary(b.Id, b.Title, b.Subject, b.OwnerName, b.IsShared,
+                b.OwnerSub == mine, b.GetContent().Categories.Count, b.UpdatedAt));
+        });
+
+        boards.MapGet("/{id:int}", async (int id, HttpContext ctx, AppDb db, Accounts accounts) =>
+        {
+            var me = await accounts.FromPrincipalAsync(ctx.User);
             var b = await db.Boards.FindAsync(id);
             if (b is null || !CanRead(b, me)) return Results.NotFound();
             return Results.Ok(ToDto(b, me));
@@ -63,7 +80,7 @@ public static class ApiEndpoints
         {
             var me = ctx.AppUser();
             if (Validate(req) is { } err) return Results.BadRequest(new { error = err });
-            var b = new Board { Title = req.Title.Trim(), OwnerSub = me.Sub, OwnerName = me.Name ?? me.Email };
+            var b = new Board { Title = req.Title.Trim(), OwnerSub = me.Sub, OwnerName = me.DisplayName };
             Apply(b, req);
             db.Boards.Add(b);
             await db.SaveChangesAsync();
@@ -93,45 +110,86 @@ public static class ApiEndpoints
             return Results.NoContent();
         }).AddEndpointFilter(teacherOnly);
 
-        // ---- Admin: teacher allow-list and user list ----
-        var admin = api.MapGroup("/admin").RequireAuthorization()
-            .AddEndpointFilter<RequireSchoolUserFilter>().AddEndpointFilter(new RequireRoleFilter(Role.Admin));
+        // ---- Admin: invite links and accounts ----
+        var admin = api.MapGroup("/admin").AddEndpointFilter(new RequireAccountFilter(Role.Admin));
 
-        admin.MapGet("/teachers", async (AppDb db) =>
-            await db.TeacherEmails.OrderBy(t => t.Email).ToListAsync());
-
-        admin.MapPost("/teachers", async (AddTeacherRequest req, HttpContext ctx, AppDb db, UserService users) =>
+        admin.MapGet("/invites", async (AppDb db) =>
         {
-            var email = (req.Email ?? "").Trim().ToLowerInvariant();
-            if (!users.Access.IsAllowedDomain(email))
-                return Results.BadRequest(new { error = $"Teachers need an address ending in @{string.Join(" or @", users.Access.AllowedDomains)}." });
-            if (await db.TeacherEmails.AnyAsync(t => t.Email == email)) return Results.BadRequest(new { error = "That teacher is already on the list." });
-            var t = new TeacherEmail { Email = email, AddedBy = ctx.AppUser().Email };
-            db.TeacherEmails.Add(t);
-            await db.SaveChangesAsync();
-            return Results.Ok(t);
+            var now = DateTime.UtcNow;
+            var list = await db.Invites.OrderByDescending(i => i.CreatedAt).Take(100).ToListAsync();
+            var names = await db.Users.ToDictionaryAsync(u => u.Id, u => u.DisplayName);
+            return list.Select(i => new
+            {
+                i.Id, i.Note, role = i.Role.ToString().ToLowerInvariant(),
+                kind = i.ForUserId is null ? "create" : "reset",
+                forName = i.ForUserId is int id && names.TryGetValue(id, out var n) ? n : null,
+                i.CreatedAt, i.ExpiresAt, i.UsedAt,
+                status = i.UsedAt is not null ? "used" : i.RevokedAt is not null ? "cancelled" : i.ExpiresAt <= now ? "expired" : "open",
+            });
         });
 
-        admin.MapDelete("/teachers/{id:int}", async (int id, AppDb db) =>
+        admin.MapPost("/invites", async (CreateInviteRequest req, HttpContext ctx, Accounts accounts) =>
         {
-            var t = await db.TeacherEmails.FindAsync(id);
-            if (t is null) return Results.NotFound();
-            db.TeacherEmails.Remove(t);
+            var (invite, link) = await accounts.CreateInviteAsync(req.Admin ? Role.Admin : Role.Teacher, req.Note, ctx.AppUser().Username);
+            return Results.Ok(new { invite.Id, link, invite.ExpiresAt });
+        });
+
+        admin.MapDelete("/invites/{id:int}", async (int id, AppDb db) =>
+        {
+            var i = await db.Invites.FindAsync(id);
+            if (i is null) return Results.NotFound();
+            i.RevokedAt ??= DateTime.UtcNow;
             await db.SaveChangesAsync();
             return Results.NoContent();
         });
 
         admin.MapGet("/users", async (AppDb db) =>
-            (await db.Users.ToListAsync())
-                .OrderByDescending(u => u.LastSeenAt)
-                .Select(u => new { u.Id, u.Email, u.Name, role = u.Role.ToString().ToLowerInvariant(), u.CreatedAt, u.LastSeenAt }));
+            (await db.Users.ToListAsync()).OrderBy(u => u.DisplayName).Select(u => new
+            {
+                u.Id, u.Username, u.DisplayName, role = u.Role.ToString().ToLowerInvariant(), u.Disabled,
+                locked = u.LockedUntil > DateTime.UtcNow, u.CreatedAt, u.LastSeenAt,
+            }));
+
+        admin.MapPost("/users/{id:int}/reset", async (int id, HttpContext ctx, AppDb db, Accounts accounts) =>
+        {
+            var u = await db.Users.FindAsync(id);
+            if (u is null || u.Disabled) return Results.NotFound();
+            var (invite, link) = await accounts.CreateInviteAsync(u.Role, $"Password reset for {u.DisplayName}", ctx.AppUser().Username, u.Id);
+            return Results.Ok(new { invite.Id, link, invite.ExpiresAt });
+        });
+
+        admin.MapPost("/users/{id:int}/disable", async (int id, HttpContext ctx, AppDb db) =>
+        {
+            var u = await db.Users.FindAsync(id);
+            if (u is null) return Results.NotFound();
+            if (u.Id == ctx.AppUser().Id) return Results.BadRequest(new { error = "You can't turn off your own account." });
+            u.Disabled = true;
+            u.SessionVersion++;
+            await db.SaveChangesAsync();
+            return Results.NoContent();
+        });
+
+        admin.MapPost("/users/{id:int}/enable", async (int id, AppDb db) =>
+        {
+            var u = await db.Users.FindAsync(id);
+            if (u is null) return Results.NotFound();
+            u.Disabled = false;
+            u.LockedUntil = null;
+            u.FailedLogins = 0;
+            await db.SaveChangesAsync();
+            return Results.NoContent();
+        });
     }
 
-    private static bool CanRead(Board b, AppUser me) => b.IsShared || b.OwnerSub == me.Sub || me.IsAdmin();
+    private static object Me(AppUser u) => new { u.Username, name = u.DisplayName, role = u.Role.ToString().ToLowerInvariant() };
+
+    private static object Session(LoginResult r) => new { token = r.Token, user = Me(r.User!) };
+
+    private static bool CanRead(Board b, AppUser? me) => b.IsShared || (me is not null && (b.OwnerSub == me.Sub || me.IsAdmin()));
     private static bool CanEdit(Board b, AppUser me) => b.OwnerSub == me.Sub || me.IsAdmin();
 
-    private static BoardDto ToDto(Board b, AppUser me) =>
-        new(b.Id, b.Title, b.Subject, b.OwnerName, b.IsShared, b.OwnerSub == me.Sub, b.GetContent());
+    private static BoardDto ToDto(Board b, AppUser? me) =>
+        new(b.Id, b.Title, b.Subject, b.OwnerName, b.IsShared, me is not null && b.OwnerSub == me.Sub, b.GetContent());
 
     private static void Apply(Board b, SaveBoardRequest req)
     {

@@ -20,7 +20,7 @@ public static class ClientLogEndpoints
         app.MapPost("/api/client-log", (ClientLogBatch batch, HttpContext ctx, ILoggerFactory loggers) =>
         {
             var log = loggers.CreateLogger("ClientLog");
-            var who = UserService.GetSub(ctx.User) ?? "signed-out";
+            var who = ctx.User.FindFirst("sub")?.Value ?? "signed-out";
             var ua = Cap(batch.UserAgent, 200);
             foreach (var e in (batch.Entries ?? []).Take(MaxEntries))
             {

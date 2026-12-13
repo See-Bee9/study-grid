@@ -5,42 +5,68 @@ import { useEffect, useRef, useState } from "react";
 import type { HubConnection } from "@microsoft/signalr";
 import { createHub, hubErrorMessage, type RoomState } from "@/lib/hub";
 
+type Lobby = { code: string; boardTitle: string; roster: { name: string; taken: boolean }[] | null };
+type Joined = { playerId: string; key: string; name: string };
+
 export default function PlayPage() {
   const { code } = useParams<{ code: string }>();
   const hub = useRef<HubConnection | null>(null);
   const [state, setState] = useState<RoomState | null>(null);
+  const [lobby, setLobby] = useState<Lobby | null>(null);
   const [playerId, setPlayerId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [signedOut, setSignedOut] = useState(false);
+  const [fatal, setFatal] = useState<string | null>(null);
   const [ended, setEnded] = useState(false);
+  const [name, setName] = useState("");
+  const storageKey = `sg-player-${code.toUpperCase()}`;
 
   useEffect(() => {
     let cancelled = false;
-    const conn = createHub(true);
+    const conn = createHub(false);
     hub.current = conn;
     conn.on("state", (s: RoomState) => setState(s));
-    conn.on("ended", (s: RoomState) => { setState(s); setEnded(true); });
+    conn.on("ended", (s: RoomState) => { setState(s); setEnded(true); localStorage.removeItem(storageKey); });
 
-    const join = async () => {
-      const res = await conn.invoke<{ playerId: string }>("JoinRoom", code);
-      if (!cancelled) setPlayerId(res.playerId);
+    // Rejoin with the key this browser kept from its first join (after a refresh or a dropped connection).
+    const rejoin = async () => {
+      const key = localStorage.getItem(storageKey);
+      if (!key) return false;
+      try {
+        const res = await conn.invoke<Joined>("JoinRoom", code, null, key);
+        if (!cancelled) setPlayerId(res.playerId);
+        return true;
+      } catch {
+        localStorage.removeItem(storageKey); // the teacher removed this player; pick a name again
+        return false;
+      }
     };
-    conn.onreconnected(() => { join().catch((e) => setError(hubErrorMessage(e))); });
+    conn.onreconnected(() => { rejoin(); });
 
     // Start on the next tick so React dev mode's double mount doesn't stop a connection mid-negotiation.
     const timer = setTimeout(async () => {
-      const token = await fetch("/api/token", { cache: "no-store" });
-      if (cancelled) return;
-      if (token.status === 401) { setSignedOut(true); return; }
       try {
         await conn.start();
-        await join();
+        if (await rejoin()) return;
+        const l = await conn.invoke<Lobby>("PeekRoom", code);
+        if (!cancelled) setLobby(l);
       } catch (e) {
-        if (!cancelled) setError(hubErrorMessage(e));
+        if (!cancelled) setFatal(hubErrorMessage(e));
       }
     }, 0);
     return () => { cancelled = true; clearTimeout(timer); conn.stop(); };
-  }, [code]);
+  }, [code, storageKey]);
+
+  async function join(chosen: string) {
+    setError(null);
+    try {
+      const res = await hub.current!.invoke<Joined>("JoinRoom", code, chosen, null);
+      localStorage.setItem(storageKey, res.key);
+      setPlayerId(res.playerId);
+    } catch (e) {
+      setError(hubErrorMessage(e));
+      hub.current?.invoke<Lobby>("PeekRoom", code).then(setLobby).catch(() => {});
+    }
+  }
 
   useEffect(() => {
     // Space bar buzzes, so students don't have to find the button.
@@ -54,20 +80,41 @@ export default function PlayPage() {
     return () => window.removeEventListener("keydown", onKey);
   }, [code]);
 
-  if (signedOut) {
+  if (fatal) {
     return (
       <div className="card narrow">
-        <h2>Sign in to join</h2>
-        <p className="muted">Use your school account to join game <b>{code}</b>.</p>
-        <a className="btn" href={`/auth/login?returnTo=${encodeURIComponent(`/play/${code}`)}`}>Log in</a>
+        <p className="error">{fatal}</p>
+        <a className="btn ghost" href="/join">Try another code</a>
       </div>
     );
   }
-  if (error) {
+
+  if (!playerId) {
+    if (!lobby) return <p className="muted">Finding game {code}…</p>;
     return (
       <div className="card narrow">
-        <p className="error">{error}</p>
-        <a className="btn ghost" href="/join">Try another code</a>
+        <div className="eyebrow">Game {lobby.code}</div>
+        <h2 style={{ marginTop: 6 }}>{lobby.boardTitle}</h2>
+        {lobby.roster ? (
+          <>
+            <p className="muted">Tap your name.</p>
+            <div className="row" style={{ gap: 8 }}>
+              {lobby.roster.map((r) => (
+                <button key={r.name} className="btn secondary" disabled={r.taken} onClick={() => join(r.name)}>{r.name}</button>
+              ))}
+            </div>
+            <p className="muted" style={{ fontSize: ".85rem", marginBottom: 0 }}>Name greyed out but it&apos;s you? Ask your teacher to remove it, then pick it again.</p>
+          </>
+        ) : (
+          <form className="stack" onSubmit={(e) => { e.preventDefault(); if (name.trim()) join(name); }}>
+            <div>
+              <label htmlFor="name">Your name (first name and last initial)</label>
+              <input id="name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Sam R." maxLength={24} autoFocus autoComplete="off" />
+            </div>
+            <button className="btn block" disabled={!name.trim()}>Join game</button>
+          </form>
+        )}
+        {error && <p className="error" style={{ marginBottom: 0 }}>{error}</p>}
       </div>
     );
   }
@@ -83,7 +130,17 @@ export default function PlayPage() {
       </div>
     );
   }
-  if (!state || !player) return <p className="muted">Joining game {code}…</p>;
+  if (!state || !player) {
+    if (state && !player) {
+      return (
+        <div className="card narrow">
+          <p>Your teacher removed you from this game.</p>
+          <button className="btn" onClick={() => { localStorage.removeItem(storageKey); window.location.reload(); }}>Pick a name again</button>
+        </div>
+      );
+    }
+    return <p className="muted">Joining game {code}…</p>;
+  }
 
   const inQueue = state.buzzQueue.indexOf(player.id);
   const locked = state.lockedOut.includes(player.id);

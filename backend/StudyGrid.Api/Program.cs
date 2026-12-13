@@ -1,8 +1,8 @@
 using System.Threading.RateLimiting;
-using Microsoft.AspNetCore.Authentication;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.IdentityModel.Tokens;
 using StudyGrid.Api.Auth;
 using StudyGrid.Api.Data;
 using StudyGrid.Api.Endpoints;
@@ -17,49 +17,54 @@ var dbDir = Path.GetDirectoryName(Path.GetFullPath(dbPath));
 if (dbDir is not null) Directory.CreateDirectory(dbDir);
 builder.Services.AddDbContext<AppDb>(o => o.UseSqlite($"Data Source={dbPath}"));
 
-// ---------- Authentication ----------
-var auth0Domain = config["Auth0:Domain"];
-var devAuth = string.IsNullOrWhiteSpace(auth0Domain);
-if (devAuth && !builder.Environment.IsDevelopment())
-    throw new InvalidOperationException("Auth0:Domain and Auth0:Audience must be configured outside Development.");
+// ---------- Authentication: our own teacher accounts, session tokens signed with Auth:SigningKey ----------
+var authOptions = config.GetSection("Auth").Get<AuthOptions>() ?? new AuthOptions();
+if (string.IsNullOrWhiteSpace(authOptions.SigningKey))
+{
+    if (!builder.Environment.IsDevelopment())
+        throw new InvalidOperationException("Auth:SigningKey must be set (at least 32 characters) outside Development.");
+    authOptions.SigningKey = "development-only-signing-key-change-me-0123456789";
+}
+builder.Services.AddSingleton(authOptions);
 
-if (devAuth)
-{
-    builder.Services.AddAuthentication(DevAuthHandler.SchemeName)
-        .AddScheme<AuthenticationSchemeOptions, DevAuthHandler>(DevAuthHandler.SchemeName, null);
-}
-else
-{
-    builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
-        .AddJwtBearer(o =>
+builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
+    .AddJwtBearer(o =>
+    {
+        o.MapInboundClaims = false;
+        o.TokenValidationParameters = new TokenValidationParameters
         {
-            o.Authority = $"https://{auth0Domain}/";
-            o.Audience = config["Auth0:Audience"];
-            o.MapInboundClaims = false;
-            o.Events = new JwtBearerEvents
+            ValidIssuer = AuthOptions.Issuer,
+            ValidAudience = AuthOptions.Issuer,
+            IssuerSigningKey = authOptions.Key(),
+            ClockSkew = TimeSpan.FromMinutes(1),
+            NameClaimType = "name",
+            RoleClaimType = "role",
+        };
+        o.Events = new JwtBearerEvents
+        {
+            // SignalR sends the token on the query string for WebSockets.
+            OnMessageReceived = ctx =>
             {
-                // SignalR sends the token on the query string for WebSockets.
-                OnMessageReceived = ctx =>
-                {
-                    var token = ctx.Request.Query["access_token"];
-                    if (!string.IsNullOrEmpty(token) && ctx.HttpContext.Request.Path.StartsWithSegments("/hubs"))
-                        ctx.Token = token;
-                    return Task.CompletedTask;
-                },
-            };
-        });
-}
+                var token = ctx.Request.Query["access_token"];
+                if (!string.IsNullOrEmpty(token) && ctx.HttpContext.Request.Path.StartsWithSegments("/hubs"))
+                    ctx.Token = token;
+                return Task.CompletedTask;
+            },
+        };
+    });
 builder.Services.AddAuthorization();
 
-builder.Services.AddHttpClient();
-builder.Services.AddScoped<UserService>();
-builder.Services.AddScoped<RequireSchoolUserFilter>();
+builder.Services.AddScoped<Accounts>();
 builder.Services.AddSingleton<RoomManager>();
 builder.Services.AddHostedService<RoomCleanup>();
 builder.Services.AddSignalR();
 
 builder.Services.AddRateLimiter(o =>
 {
+    // Sign-in and invite pages: slows down password guessing (accounts also lock after 5 wrong tries).
+    o.AddPolicy("sign-in", ctx => RateLimitPartition.GetFixedWindowLimiter(
+        ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 20, Window = TimeSpan.FromMinutes(1) }));
     o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
     // Browser error reports. A whole class shares the school's public IP, so the per-IP limit is generous.
     o.AddPolicy("client-log", ctx => RateLimitPartition.GetFixedWindowLimiter(
@@ -84,12 +89,17 @@ using (var scope = app.Services.CreateScope())
     var db = scope.ServiceProvider.GetRequiredService<AppDb>();
     await db.Database.EnsureCreatedAsync();
     await Seed.RunAsync(db);
-    var access = app.Configuration.GetSection("Access").Get<AccessOptions>() ?? new AccessOptions();
-    if (access.AllowedDomains.Length == 0) throw new InvalidOperationException("Access:AllowedDomains must list at least one email domain.");
-    await UserService.SeedTeachersAsync(db, access);
-}
 
-if (devAuth) app.Logger.LogWarning("Auth0 is not configured: using DEV authentication (Bearer dev:<email>). Development only.");
+    // `StudyGrid.Api create-admin-invite`: prints a one-time link for the first site admin, then exits.
+    if (args.Contains("create-admin-invite"))
+    {
+        var link = await scope.ServiceProvider.GetRequiredService<Accounts>().BootstrapAdminInviteAsync();
+        Console.WriteLine(link is null
+            ? "A site admin already exists. Create more invites from the admin page."
+            : $"Open this link to create the site admin account (valid {authOptions.InviteDays} days, single use):\n{link}");
+        return;
+    }
+}
 
 app.UseForwardedHeaders();
 app.UseCors();

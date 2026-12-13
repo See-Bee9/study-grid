@@ -3,7 +3,7 @@ import Link from "next/link";
 import { Inter } from "next/font/google";
 import "./globals.css";
 import { BRAND } from "@/lib/brand";
-import { getUser } from "@/lib/auth0";
+import { getUser } from "@/lib/session";
 import ClientLogger from "@/components/ClientLogger";
 
 const inter = Inter({ subsets: ["latin"], variable: "--font-inter" });
@@ -28,12 +28,12 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
             <Link href="/join">Join a game</Link>
             {user ? (
               <>
-                <span>{user.name ?? user.email}</span>
-                {/* Auth routes must be full page loads, not client navigations. */}
-                <a href="/auth/logout">Log out</a>
+                {user.role === "admin" && <Link href="/admin">Admin</Link>}
+                <span>{user.name}</span>
+                <a href="/logout">Log out</a>
               </>
             ) : (
-              <a href="/auth/login">Log in</a>
+              <Link href="/login">Teacher login</Link>
             )}
           </nav>
         </header>
