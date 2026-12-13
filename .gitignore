@@ -1,0 +1,27 @@
+# .NET
+bin/
+obj/
+*.db
+*.db-shm
+*.db-wal
+backend/**/data/
+
+# Node / Next
+node_modules/
+.next/
+out/
+*.tsbuildinfo
+next-env.d.ts
+
+# Env & secrets
+.env
+.env.local
+.env.*.local
+!.env.example
+
+.DS_Store
+.vscode/
+.idea/
+
+# Real deploy secrets
+deploy/*.env

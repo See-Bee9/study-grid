@@ -1,0 +1,39 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import "./globals.css";
+import { BRAND } from "@/lib/brand";
+import { getUser } from "@/lib/auth0";
+
+export const metadata: Metadata = {
+  title: BRAND.name,
+  description: BRAND.tagline,
+};
+
+export default async function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
+  const user = await getUser();
+  return (
+    <html lang="en">
+      <body>
+        <header className="topbar">
+          <Link href="/" className="brand">
+            <span className="brand-mark"><span /><span /><span /><span /></span>
+            {BRAND.name}
+          </Link>
+          <nav className="user">
+            <Link href="/join">Join a game</Link>
+            {user ? (
+              <>
+                <span>{user.name ?? user.email}</span>
+                {/* Auth routes must be full page loads, not client navigations. */}
+                <a href="/auth/logout">Log out</a>
+              </>
+            ) : (
+              <a href="/auth/login">Log in</a>
+            )}
+          </nav>
+        </header>
+        <main>{children}</main>
+      </body>
+    </html>
+  );
+}
