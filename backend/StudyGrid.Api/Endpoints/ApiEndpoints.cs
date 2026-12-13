@@ -185,8 +185,8 @@ public static class ApiEndpoints
 
     private static object Session(LoginResult r) => new { token = r.Token, user = Me(r.User!) };
 
-    private static bool CanRead(Board b, AppUser? me) => b.IsShared || (me is not null && (b.OwnerSub == me.Sub || me.IsAdmin()));
-    private static bool CanEdit(Board b, AppUser me) => b.OwnerSub == me.Sub || me.IsAdmin();
+    public static bool CanRead(Board b, AppUser? me) => b.IsShared || (me is not null && (b.OwnerSub == me.Sub || me.IsAdmin()));
+    public static bool CanEdit(Board b, AppUser me) => b.OwnerSub == me.Sub || me.IsAdmin();
 
     private static BoardDto ToDto(Board b, AppUser? me) =>
         new(b.Id, b.Title, b.Subject, b.OwnerName, b.IsShared, me is not null && b.OwnerSub == me.Sub, b.GetContent());
@@ -200,12 +200,17 @@ public static class ApiEndpoints
         b.UpdatedAt = DateTime.UtcNow;
     }
 
-    private static string? Validate(SaveBoardRequest req)
+    public static string? Validate(SaveBoardRequest req)
     {
         if (string.IsNullOrWhiteSpace(req.Title)) return "Give the board a title.";
         if (req.Content.Categories.Count is < 1 or > 8) return "A board needs between 1 and 8 categories.";
         if (req.Content.Categories.Any(c => string.IsNullOrWhiteSpace(c.Name))) return "Every category needs a name.";
         if (req.Content.Categories.Any(c => c.Clues.Count is < 1 or > 10)) return "Each category needs 1 to 10 clues.";
+        if (req.Title.Trim().Length > 100) return "Keep the title under 100 characters.";
+        if (req.Content.Categories.Any(c => c.Name.Length > 60)) return "Keep category names under 60 characters.";
+        var clues = req.Content.Categories.SelectMany(c => c.Clues).ToList();
+        if (clues.Any(c => (c.Prompt ?? "").Length > 600 || (c.Answer ?? "").Length > 300)) return "Keep clues under 600 characters and answers under 300.";
+        if (clues.Any(c => c.Points is < 0 or > 10000)) return "Points go from 0 to 10000.";
         return null;
     }
 

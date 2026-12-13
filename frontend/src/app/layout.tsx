@@ -29,7 +29,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
             {user ? (
               <>
                 {user.role === "admin" && <Link href="/admin">Admin</Link>}
-                <span>{user.name}</span>
+                <Link href="/account">{user.name}</Link>
                 <a href="/logout">Log out</a>
               </>
             ) : (

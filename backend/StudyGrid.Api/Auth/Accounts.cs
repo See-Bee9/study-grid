@@ -193,7 +193,7 @@ public class Accounts(AppDb db, AuthOptions options, ILogger<Accounts> log)
         return s.Length > max ? s[..max] : s;
     }
 
-    private static string Hash(string token) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
+    public static string Hash(string token) => Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
 
     private static readonly string DummyHash = Hasher.HashPassword(new AppUser { Username = "", DisplayName = "", PasswordHash = "" }, "not-a-real-password");
 }

@@ -25,6 +25,9 @@ export default function HostPage() {
     conn.on("ended", (s: RoomState) => { setState(s); setEnded(true); sessionStorage.removeItem(key); });
 
     const attach = async () => {
+      // ?code= comes from an AI assistant that started the game (MCP start_game).
+      const fromLink = new URLSearchParams(window.location.search).get("code");
+      if (fromLink) sessionStorage.setItem(key, fromLink.toUpperCase());
       const saved = sessionStorage.getItem(key);
       if (saved) {
         try { await conn.invoke("ResumeHost", saved); return; } catch { sessionStorage.removeItem(key); }

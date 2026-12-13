@@ -18,8 +18,7 @@ export default function LoginPage() {
       body: JSON.stringify({ username, password }),
     });
     // Full page load so the header (a server component) picks up the new session.
-    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-    if (res.ok) { window.location.href = "/"; return; }
+    if (res.ok) { window.location.href = safeNext(); return; }
     setError((await res.json().catch(() => ({}))).error ?? "Sign-in failed. Try again.");
     setBusy(false);
   }
@@ -44,4 +43,10 @@ export default function LoginPage() {
       <p className="muted" style={{ fontSize: ".85rem", marginBottom: 0 }}>Forgot your password? Ask the site admin for a reset link.</p>
     </div>
   );
+}
+
+/** Where to go after logging in: the page that sent us here, if it's on this site. */
+function safeNext(): string {
+  const next = new URLSearchParams(window.location.search).get("next");
+  return next && next.startsWith("/") && !next.startsWith("//") && !next.startsWith("/\\") ? next : "/";
 }

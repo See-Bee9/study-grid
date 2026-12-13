@@ -9,9 +9,9 @@ namespace StudyGrid.Api.Game;
 /// Live classroom games. Teachers (signed in) host; students join with the room code and a name,
 /// picked from the teacher's class list when there is one. Students have no accounts.
 /// </summary>
-public class GameHub(RoomManager rooms, Accounts accounts, AppDb db) : Hub
+public class GameHub(RoomManager rooms, Accounts accounts, AppDb db, GameBroadcaster game) : Hub
 {
-    private const int MaxPlayers = 60;
+    private const int MaxPlayers = Room.MaxPlayers;
 
     // ---------- Host ----------
 
@@ -42,85 +42,34 @@ public class GameHub(RoomManager rooms, Accounts accounts, AppDb db) : Hub
         await Broadcast(room);
     }
 
-    public Task AddTeam(string code, string name) => HostAction(code, room =>
-    {
-        name = Clean(name);
-        if (room.Players.Count >= MaxPlayers) throw new HubException("Room is full.");
-        room.Players.Add(new Player { Id = NewId(), Name = name, IsLocal = true });
-    });
+    public Task AddTeam(string code, string name) => HostAction(code, room => room.AddTeam(name));
 
     /// <summary>Sets the class list students pick their names from. An empty list lets students type a name.</summary>
-    public Task SetRoster(string code, string[] names) => HostAction(code, room =>
-    {
-        var list = (names ?? []).Select(n => (n ?? "").Trim()).Where(n => n.Length > 0)
-            .Select(n => n.Length > 24 ? n[..24] : n)
-            .DistinctBy(n => n.ToLowerInvariant()).Take(MaxPlayers).ToList();
-        room.Roster = list.Count > 0 ? list : null;
-    });
+    public Task SetRoster(string code, string[] names) => HostAction(code, room => room.SetRoster(names));
 
-    public Task RemovePlayer(string code, string playerId) => HostAction(code, room =>
-    {
-        room.Players.RemoveAll(p => p.Id == playerId);
-        room.BuzzQueue.Remove(playerId);
-    });
+    public Task RemovePlayer(string code, string playerId) => HostAction(code, room => room.RemovePlayer(playerId));
 
-    public Task OpenClue(string code, int cat, int clue) => HostAction(code, room =>
-    {
-        if (cat < 0 || cat >= room.Board.Categories.Count || clue < 0 || clue >= room.Board.Categories[cat].Clues.Count)
-            throw new HubException("No such clue.");
-        room.CurCat = cat;
-        room.CurClue = clue;
-        room.Phase = Phase.Clue;
-        room.BuzzQueue.Clear();
-        room.LockedOut.Clear();
-        room.AnsweredBy = null;
-        room.UsedClues.Add(Room.ClueKey(cat, clue));
-    });
+    public Task OpenClue(string code, int cat, int clue) => HostAction(code, room => room.OpenClue(cat, clue));
 
     /// <summary>Host marks a player's (or team's) response correct or incorrect.</summary>
     public Task Judge(string code, string playerId, bool correct) => HostAction(code, room =>
     {
-        if (room.Phase != Phase.Clue || room.Current is null) return;
-        var p = room.Players.FirstOrDefault(x => x.Id == playerId) ?? throw new HubException("Unknown player.");
-        room.BuzzQueue.Remove(playerId);
-        if (correct)
-        {
-            p.Score += room.Current.Points;
-            room.AnsweredBy = p.Id;
-            room.Phase = Phase.Reveal;
-        }
-        else
-        {
-            room.LockedOut.Add(playerId);
-        }
+        if (room.Phase == Phase.Clue) room.Judge(playerId, correct);
     });
 
-    public Task Reveal(string code) => HostAction(code, room =>
-    {
-        if (room.Current is not null) room.Phase = Phase.Reveal;
-    });
+    public Task Reveal(string code) => HostAction(code, room => room.Reveal());
 
-    public Task BackToBoard(string code) => HostAction(code, room =>
-    {
-        room.Phase = Phase.Board;
-        room.CurCat = room.CurClue = null;
-        room.BuzzQueue.Clear();
-        room.LockedOut.Clear();
-        room.AnsweredBy = null;
-    });
+    public Task BackToBoard(string code) => HostAction(code, room => room.BackToBoard());
 
     public Task AdjustScore(string code, string playerId, int delta) => HostAction(code, room =>
     {
-        var p = room.Players.FirstOrDefault(x => x.Id == playerId);
-        if (p is not null) p.Score += delta;
+        if (room.Players.Any(p => p.Id == playerId)) room.AdjustScore(playerId, delta);
     });
 
     public async Task EndGame(string code)
     {
         await HostAction(code, _ => { });
-        var room = rooms.Get(code)!;
-        await Clients.Group(room.Code).SendAsync("ended", room.ToView(false));
-        rooms.Remove(room.Code);
+        await game.EndAsync(rooms.Get(code)!, rooms);
     }
 
     // ---------- Players (no sign-in needed) ----------
@@ -231,31 +180,8 @@ public class GameHub(RoomManager rooms, Accounts accounts, AppDb db) : Hub
         await Broadcast(room);
     }
 
-    private async Task Broadcast(Room room)
-    {
-        object playerView, hostView;
-        lock (room.Sync)
-        {
-            playerView = room.ToView(false);
-            hostView = room.ToView(true);
-        }
-        if (room.HostConnectionId is { } host)
-        {
-            await Clients.GroupExcept(room.Code, host).SendAsync("state", playerView);
-            await Clients.Client(host).SendAsync("state", hostView);
-        }
-        else
-        {
-            await Clients.Group(room.Code).SendAsync("state", playerView);
-        }
-    }
+    private Task Broadcast(Room room) => game.BroadcastAsync(room);
 
-    private static string NewId() => Guid.NewGuid().ToString("N")[..12];
+    private static string NewId() => Room.NewId();
 
-    private static string Clean(string name)
-    {
-        name = (name ?? "").Trim();
-        if (name.Length == 0) throw new HubException("Please enter a name.");
-        return name.Length > 24 ? name[..24] : name;
-    }
 }

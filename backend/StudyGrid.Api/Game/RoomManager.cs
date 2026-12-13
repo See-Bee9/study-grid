@@ -1,4 +1,5 @@
 using System.Collections.Concurrent;
+using Microsoft.AspNetCore.SignalR;
 using StudyGrid.Api.Data;
 using StudyGrid.Api.Endpoints;
 
@@ -35,5 +36,36 @@ public class RoomCleanup(RoomManager rooms) : BackgroundService
             foreach (var r in rooms.All.Where(r => DateTime.UtcNow - r.LastActivity > TimeSpan.FromHours(6)).ToList())
                 rooms.Remove(r.Code);
         }
+    }
+}
+
+/// <summary>Sends room state to everyone in a game. Used by the hub and by the MCP tools (which have no hub connection).</summary>
+public class GameBroadcaster(IHubContext<GameHub> hub)
+{
+    public async Task BroadcastAsync(Room room)
+    {
+        object playerView, hostView;
+        lock (room.Sync)
+        {
+            playerView = room.ToView(false);
+            hostView = room.ToView(true);
+        }
+        if (room.HostConnectionId is { } host)
+        {
+            await hub.Clients.GroupExcept(room.Code, host).SendAsync("state", playerView);
+            await hub.Clients.Client(host).SendAsync("state", hostView);
+        }
+        else
+        {
+            await hub.Clients.Group(room.Code).SendAsync("state", playerView);
+        }
+    }
+
+    public async Task EndAsync(Room room, RoomManager rooms)
+    {
+        object view;
+        lock (room.Sync) view = room.ToView(false);
+        await hub.Clients.Group(room.Code).SendAsync("ended", view);
+        rooms.Remove(room.Code);
     }
 }

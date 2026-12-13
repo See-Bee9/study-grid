@@ -45,6 +45,8 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             // SignalR sends the token on the query string for WebSockets.
             OnMessageReceived = ctx =>
             {
+                // /mcp has its own tokens (see OAuth.UseMcpAuth).
+                if (ctx.HttpContext.Request.Path.StartsWithSegments("/mcp")) { ctx.NoResult(); return Task.CompletedTask; }
                 var token = ctx.Request.Query["access_token"];
                 if (!string.IsNullOrEmpty(token) && ctx.HttpContext.Request.Path.StartsWithSegments("/hubs"))
                     ctx.Token = token;
@@ -56,8 +58,22 @@ builder.Services.AddAuthorization();
 
 builder.Services.AddScoped<Accounts>();
 builder.Services.AddSingleton<RoomManager>();
+builder.Services.AddSingleton<GameBroadcaster>();
 builder.Services.AddHostedService<RoomCleanup>();
 builder.Services.AddSignalR();
+
+// ---------- Teacher MCP server (for AI assistants like Claude); its sign-in is in Auth/OAuth.cs ----------
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddMcpServer(o =>
+    {
+        o.ServerInfo = new() { Name = "study-grid", Title = "Study Grid", Version = "1.0.0" };
+        o.ServerInstructions = "Study Grid is a classroom review game. These tools act as the signed-in teacher: build and edit boards " +
+            "(categories of clues with answers and point values), import questions from spreadsheet rows, and run a live class game " +
+            "(start it, open clues, judge responses, keep score). Category and clue numbers start at 1. Live-game changes appear " +
+            "instantly on the classroom screen and students' laptops, so avoid revealing answers unless the teacher asks.";
+    })
+    .WithHttpTransport(o => o.Stateless = true)
+    .WithTools<StudyGrid.Api.Mcp.TeacherTools>();
 
 builder.Services.AddRateLimiter(o =>
 {
@@ -66,6 +82,13 @@ builder.Services.AddRateLimiter(o =>
         ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
         _ => new FixedWindowRateLimiterOptions { PermitLimit = 20, Window = TimeSpan.FromMinutes(1) }));
     o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    // AI apps registering themselves for the MCP sign-in.
+    o.AddPolicy("oauth-register", ctx => RateLimitPartition.GetFixedWindowLimiter(
+        ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 10, Window = TimeSpan.FromMinutes(1) }));
+    o.AddPolicy("oauth-token", ctx => RateLimitPartition.GetFixedWindowLimiter(
+        ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 60, Window = TimeSpan.FromMinutes(1) }));
     // Browser error reports. A whole class shares the school's public IP, so the per-IP limit is generous.
     o.AddPolicy("client-log", ctx => RateLimitPartition.GetFixedWindowLimiter(
         ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown", // real client IP: UseForwardedHeaders runs first
@@ -88,6 +111,7 @@ using (var scope = app.Services.CreateScope())
 {
     var db = scope.ServiceProvider.GetRequiredService<AppDb>();
     await db.Database.EnsureCreatedAsync();
+    await db.AddMissingTablesAsync();
     await Seed.RunAsync(db);
 
     // `StudyGrid.Api create-admin-invite`: prints a one-time link for the first site admin, then exits.
@@ -106,8 +130,12 @@ app.UseCors();
 app.UseAuthentication();
 app.UseAuthorization();
 app.UseRateLimiter();
+app.UseMcpAuth();
 
 app.MapApi();
+app.MapAccount();
+app.MapOAuth();
+app.MapMcp("/mcp");
 app.MapClientLog();
 app.MapHub<GameHub>("/hubs/game");
 

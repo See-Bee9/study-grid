@@ -5,6 +5,7 @@ A classroom review game: a grid of categories and point values where players pic
 - **Solo study:** students work through a board on their own, type answers (checked leniently, and they can override), and get a "review what you missed" list at the end.
 - **Class game:** the teacher hosts a board from their laptop. Students join on their own laptops with a short game code, pick their name from the teacher's class list (or type one), see each clue on their screen, and buzz in. The teacher marks answers correct or incorrect. Teams without devices can be added and scored by hand.
 - **No student accounts:** students never sign in and the site stores nothing about them. Teachers have accounts created from **invite links**: the site admin makes a link on the admin page, emails it to the teacher by hand, and the teacher picks a username and password. Links work once and expire after 7 days. Forgotten passwords get a reset link the same way. No email service or outside login provider is involved.
+- **AI assistants (MCP):** teachers can connect Claude (or any MCP client) to build boards from their notes, import questions, and run a live game. See [Connect an AI assistant](#connect-an-ai-assistant-mcp).
 - **Board editor:** build boards by hand or paste four columns (`Category | Points | Clue | Answer`) straight from a spreadsheet.
 
 > Original name and look on purpose. This project is not affiliated with any TV game show, and doesn't use any show's name, logo, music, or visual style.
@@ -66,16 +67,39 @@ Deployed like family-dashboard: systemd services behind the droplet's nginx, no 
 
 **DNS (Squarespace → Domains → jmsgameguides.net → DNS):** an `A` record for `@` pointing to the droplet's IP and a `CNAME` for `www` pointing to `jmsgameguides.net`. Once DNS resolves, re-run with `-Provision` to get the HTTPS certificate.
 
+## Connect an AI assistant (MCP)
+
+The API serves a [Model Context Protocol](https://modelcontextprotocol.io) server at `/mcp` (Streamable HTTP, stateless). Its 23 tools act as the signed-in teacher:
+
+- **Boards:** `list_boards`, `get_board`, `create_board`, `update_board`, `add_category`, `edit_category`, `edit_clue`, `remove_category`, `delete_board`, `import_questions` (CSV or tab-separated rows: Category, Question, Answer[, Points])
+- **Live games:** `start_game` (returns the student code and a host-screen link), `list_games`, `get_game`, `set_class_list`, `add_team`, `remove_player`, `open_clue`, `judge_response`, `reveal_answer`, `back_to_board`, `adjust_score`, `end_game`. Changes reach the host screen and students' laptops instantly over SignalR.
+- `whoami`
+
+**Sign-in.** Study Grid is its own OAuth 2.1 authorization server, following the MCP authorization spec, so it works as a Claude custom connector with no keys to copy:
+
+| Endpoint | Purpose |
+| --- | --- |
+| `/.well-known/oauth-protected-resource[/mcp]` | Protected resource metadata (RFC 9728); `/mcp` answers 401 with `WWW-Authenticate: Bearer resource_metadata=...` |
+| `/.well-known/oauth-authorization-server` | Server metadata (RFC 8414) |
+| `/oauth/register` | Dynamic client registration (RFC 7591), public clients only. Redirect URIs must be https or http loopback (any port) |
+| `/oauth/authorize` | Approve page (Next.js): teacher logs in, sees the app's name and where it will send them, and presses Allow |
+| `/oauth/token` | Authorization code + PKCE S256, and rotating refresh tokens (reusing an old one disconnects the app) |
+
+Access tokens last 1 hour and are bound to the `/mcp` address (RFC 8707); session tokens and MCP tokens aren't accepted in each other's place. Teachers see connected apps on **Account** (click your name) and can disconnect them. The same page makes **personal access tokens** (`sgp_...`, stored hashed) for clients that take a pasted key, e.g. `claude mcp add --transport http study-grid https://<site>/mcp --header "Authorization: Bearer <token>"`. A password reset or a turned-off account ends every app connection and token.
+
+In Claude: **Settings → Connectors → Add custom connector**, address `https://<site>/mcp`. In development, Next.js forwards `/mcp`, `/oauth/token`, `/oauth/register` and `/.well-known/*` to the API; in production nginx routes them.
+
 ## Project layout
 
 ```
 backend/StudyGrid.Api
-  Auth/        teacher accounts, invite links, session tokens
+  Auth/        teacher accounts, invite links, session tokens, OAuth server for MCP
+  Mcp/         MCP tools for teachers (/mcp)
   Data/        EF Core models (accounts, invites, boards) and sample seed
-  Endpoints/   REST API (/api/auth, /api/me, /api/boards, /api/admin)
+  Endpoints/   REST API (/api/auth, /api/me, /api/boards, /api/admin, /api/account)
   Game/        In-memory live rooms + SignalR hub (/hubs/game)
 frontend/src
-  app/         Pages: home, login, invite, study, host, join, play, board editor, admin, terms
+  app/         Pages: home, login, invite, study, host, join, play, board editor, admin, account, oauth/authorize, terms
   lib/         session cookie, API helper, SignalR helper, answer matching
 deploy/        droplet scripts (systemd, nginx, provision, activate, admin invite)
 scripts/       deploy-droplet.ps1
@@ -84,5 +108,6 @@ scripts/       deploy-droplet.ps1
 ## Known prototype limits
 
 - Live games are held in memory, so restarting the API ends any running class game.
+- New tables are added to an existing database at startup (no EF migrations); changing an existing table still needs a fresh database.
 - No final-wager round or timers yet.
 - Answer checking in solo mode is a lenient text match; students can override it.
