@@ -27,17 +27,19 @@ export default function PlayPage() {
     };
     conn.onreconnected(() => { join().catch((e) => setError(hubErrorMessage(e))); });
 
-    (async () => {
+    // Start on the next tick so React dev mode's double mount doesn't stop a connection mid-negotiation.
+    const timer = setTimeout(async () => {
       const token = await fetch("/api/token", { cache: "no-store" });
+      if (cancelled) return;
       if (token.status === 401) { setSignedOut(true); return; }
       try {
         await conn.start();
         await join();
       } catch (e) {
-        setError(hubErrorMessage(e));
+        if (!cancelled) setError(hubErrorMessage(e));
       }
-    })();
-    return () => { cancelled = true; conn.stop(); };
+    }, 0);
+    return () => { cancelled = true; clearTimeout(timer); conn.stop(); };
   }, [code]);
 
   useEffect(() => {

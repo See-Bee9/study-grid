@@ -31,8 +31,13 @@ export default function HostPage() {
       sessionStorage.setItem(key, code);
     };
     conn.onreconnected(() => { attach().catch((e) => setError(hubErrorMessage(e))); });
-    conn.start().then(attach).catch((e) => setError(hubErrorMessage(e)));
-    return () => { conn.stop(); };
+    // Start on the next tick: React dev mode mounts effects twice, and a connection stopped mid-negotiation
+    // logs a scary (harmless) error. The first mount's timer is cleared before it ever fires.
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      conn.start().then(attach).catch((e) => { if (!cancelled) setError(hubErrorMessage(e)); });
+    }, 0);
+    return () => { cancelled = true; clearTimeout(timer); conn.stop(); };
   }, [boardId]);
 
   const call = (method: string, ...args: unknown[]) =>
