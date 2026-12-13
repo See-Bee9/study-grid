@@ -67,7 +67,8 @@ builder.Services.AddHttpContextAccessor();
 builder.Services.AddMcpServer(o =>
     {
         o.ServerInfo = new() { Name = "study-grid", Title = "Study Grid", Version = "1.0.0" };
-        o.ServerInstructions = "Study Grid is a classroom review game. These tools act as the signed-in teacher: build and edit boards " +
+        o.ServerInstructions = "Study Grid is a classroom review game. Each game is one board: there is no second round, final round, wager or bonus set, " +
+            "so put all of the material on the one board. These tools act as the signed-in teacher: build and edit boards " +
             "(categories of clues with answers and point values), import questions from spreadsheet rows, and run a live class game " +
             "(start it, open clues, judge responses, keep score). Category and clue numbers start at 1.\n\n" +
             "Boards are study material for a real test. When the teacher gives you a study guide, notes, a worksheet or a question list, " +

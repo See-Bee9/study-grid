@@ -109,5 +109,5 @@ scripts/       deploy-droplet.ps1
 
 - Live games are held in memory, so restarting the API ends any running class game.
 - New tables are added to an existing database at startup (no EF migrations); changing an existing table still needs a fresh database.
-- No final-wager round or timers yet.
+- One board per game by design: no second round, final round or wagers. No timers yet.
 - Answer checking in solo mode is a lenient text match; students can override it.
