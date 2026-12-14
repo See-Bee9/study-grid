@@ -89,6 +89,19 @@ Access tokens last 1 hour and are bound to the `/mcp` address (RFC 8707); sessio
 
 In Claude: **Settings → Connectors → Add custom connector**, address `https://<site>/mcp`. In development, Next.js forwards `/mcp`, `/oauth/token`, `/oauth/register` and `/.well-known/*` to the API; in production nginx routes them.
 
+## Load test
+
+`scripts/loadtest.cjs` plays a live game with simulated students over SignalR and reports how fast clues and buzzes reach everyone. Run it from `frontend/` (it uses that folder's `@microsoft/signalr`):
+
+```
+# students join a game a teacher already started on the site
+node ../scripts/loadtest.cjs https://<site>/hubs/game <CODE> 30 6
+# or host the game too, with a teacher session token and a board id
+node ../scripts/loadtest.cjs http://localhost:5080/hubs/game --host <token> <boardId> 30 10
+```
+
+On one CPU, 30 students took about 7% of the core; every clue reached all of them within 5 ms and every buzz showed up within 10 ms. 60 students (the most a game allows) looked the same.
+
 ## Project layout
 
 ```
