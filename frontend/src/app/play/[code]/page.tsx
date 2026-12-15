@@ -3,6 +3,7 @@
 import { useParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { HubConnection } from "@microsoft/signalr";
+import { cleanCode, showCode } from "@/lib/code";
 import { createHub, hubErrorMessage, type RoomState } from "@/lib/hub";
 
 type Lobby = { code: string; boardTitle: string };
@@ -17,7 +18,7 @@ export default function PlayPage() {
   const [error, setError] = useState<string | null>(null);
   const [fatal, setFatal] = useState<string | null>(null);
   const [ended, setEnded] = useState(false);
-  const storageKey = `sg-player-${code.toUpperCase()}`;
+  const storageKey = `sg-player-${cleanCode(code)}`;
 
   useEffect(() => {
     let cancelled = false;
@@ -88,10 +89,10 @@ export default function PlayPage() {
   }
 
   if (!playerId) {
-    if (!lobby) return <p className="muted">Finding game {code}…</p>;
+    if (!lobby) return <p className="muted">Finding game {showCode(code)}…</p>;
     return (
       <div className="card narrow">
-        <div className="eyebrow">Game {lobby.code}</div>
+        <div className="eyebrow">Game {showCode(lobby.code)}</div>
         <h2 style={{ marginTop: 6 }}>{lobby.boardTitle}</h2>
         <p className="muted">You&apos;ll get a nickname for this game. No name needed.</p>
         <button className="btn block" autoFocus onClick={join}>Join game</button>
@@ -120,7 +121,7 @@ export default function PlayPage() {
         </div>
       );
     }
-    return <p className="muted">Joining game {code}…</p>;
+    return <p className="muted">Joining game {showCode(code)}…</p>;
   }
 
   const inQueue = state.buzzQueue.indexOf(player.id);
@@ -144,7 +145,7 @@ export default function PlayPage() {
     <div className="stack" style={{ maxWidth: 560, margin: "0 auto", gap: 16 }}>
       <div className="card player-bar">
         <div>
-          <div className="muted" style={{ fontSize: ".75rem", fontWeight: 600 }}>Game {state.code}</div>
+          <div className="muted" style={{ fontSize: ".75rem", fontWeight: 600 }}>Game {showCode(state.code)}</div>
           <div className="muted" style={{ fontSize: ".75rem", fontWeight: 600 }}>You are</div>
           <div style={{ fontWeight: 700 }}>{player.name}</div>
         </div>

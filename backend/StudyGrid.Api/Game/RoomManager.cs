@@ -13,12 +13,17 @@ public class RoomManager
     {
         while (true)
         {
-            var room = new Room { Code = ApiEndpoints.NewCode(5), HostSub = hostSub, BoardTitle = title, Board = board };
+            var room = new Room { Code = ApiEndpoints.NewCode(CodeLength), HostSub = hostSub, BoardTitle = title, Board = board };
             if (_rooms.TryAdd(room.Code, room)) return room;
         }
     }
 
-    public Room? Get(string code) => _rooms.TryGetValue((code ?? "").Trim().ToUpperInvariant(), out var r) ? r : null;
+    /// <summary>Six characters, shown to people as ABC-234. About a billion combinations.</summary>
+    public const int CodeLength = 6;
+
+    /// <summary>Accepts the code however it was typed: with or without the dash, spaces, or lower case.</summary>
+    public Room? Get(string code) =>
+        _rooms.TryGetValue(new string((code ?? "").Where(char.IsLetterOrDigit).ToArray()).ToUpperInvariant(), out var r) ? r : null;
 
     public IEnumerable<Room> All => _rooms.Values;
 

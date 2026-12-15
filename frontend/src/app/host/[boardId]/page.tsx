@@ -5,6 +5,7 @@ import { useParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { HubConnection } from "@microsoft/signalr";
 import BoardGrid from "@/components/BoardGrid";
+import { showCode } from "@/lib/code";
 import { createHub, hubErrorMessage, type RoomState } from "@/lib/hub";
 
 export default function HostPage() {
@@ -69,7 +70,7 @@ export default function HostPage() {
           <div className="eyebrow">Live class game</div>
           <h1 style={{ margin: "4px 0 2px" }}>{state.boardTitle}</h1>
           <span className="muted">Students join at <b>{joinUrl}</b> with code</span>{" "}
-          <span className="room-code">{state.code}</span>
+          <span className="room-code">{showCode(state.code)}</span>
         </div>
         <div className="row">
           <button className="btn small secondary" title="A team with no device of its own. You score it by hand." onClick={() => call("AddTeam")}>Add a team</button>

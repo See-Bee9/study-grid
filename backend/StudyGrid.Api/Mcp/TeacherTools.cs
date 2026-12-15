@@ -224,6 +224,7 @@ public class TeacherTools(AppDb db, RoomManager rooms, GameBroadcaster game, IHt
         return new
         {
             code = room.Code,
+            codeAsShown = $"{room.Code[..3]}-{room.Code[3..]}",
             joinAt = $"{options.BaseUrl()}/join",
             studentLink = $"{options.BaseUrl()}/play/{room.Code}",
             hostScreen = $"{options.BaseUrl()}/host/{b.Id}?code={room.Code}",
