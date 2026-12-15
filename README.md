@@ -46,7 +46,7 @@ In Development the API uses a built-in signing key. It refuses to start elsewher
 | Setting (API) | Meaning |
 | --- | --- |
 | `Auth:SigningKey` | Secret for session tokens, 32+ characters. Generated on the droplet by `provision.sh`; never in the repo. |
-| `Auth:PublicUrl` | Site address used in invite links (`https://jmsgameguides.net`). |
+| `Auth:PublicUrl` | Site address used in invite links (`https://www.jmsgameguides.net`). |
 | `Auth:SessionHours`, `Auth:InviteDays` | Sign-in length (12) and invite-link lifetime (7). |
 
 **No real email addresses or secrets in this repo.** It is public.

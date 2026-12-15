@@ -33,9 +33,9 @@ install_node() {
 write_env_files() {
     if [ ! -f "$ENV_DIR/api.env" ]; then
         cat > "$ENV_DIR/api.env" <<'ENV'
-Auth__PublicUrl=https://jmsgameguides.net
+Auth__PublicUrl=https://www.jmsgameguides.net
 Auth__SigningKey=
-Cors__Origins=https://jmsgameguides.net
+Cors__Origins=https://www.jmsgameguides.net
 ENV
         sed -i "s/^Auth__SigningKey=$/Auth__SigningKey=$(openssl rand -hex 32)/" "$ENV_DIR/api.env"
     fi

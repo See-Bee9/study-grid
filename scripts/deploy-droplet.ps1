@@ -21,7 +21,7 @@ param(
     [string]$HostAlias = 'do-droplet',
     [switch]$Provision,
     # Before DNS points at the droplet, pass http://<droplet ip> or skip with -NoPublicCheck.
-    [string]$PublicUrl = 'https://jmsgameguides.net',
+    [string]$PublicUrl = 'https://www.jmsgameguides.net',
     [switch]$NoPublicCheck
 )
 
