@@ -122,7 +122,6 @@ export default function HostPage() {
         <div className="waiting-room">
           <div className="eyebrow" style={{ color: "var(--gold)" }}>Waiting room</div>
           <div className="count">{studentCount} {studentCount === 1 ? "student" : "students"} in</div>
-          <p>When everyone&apos;s in, start the game. Students are shuffled onto Team 1, 2 and 3; anyone who joins later goes onto the smallest team.</p>
           <div className="row" style={{ justifyContent: "center", gap: 6, maxWidth: 900 }}>
             {state.players.filter((p) => !p.isLocal).map((p) => (
               <span key={p.id} className={`chip ${p.connected ? "" : "offline"}`}>

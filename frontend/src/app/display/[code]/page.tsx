@@ -52,7 +52,7 @@ export default function DisplayPage() {
             <div className="stage">
               <div className="who">Join at <b>{view.joinUrl}</b> with code</div>
               <div className="code">{showCode(view.code)}</div>
-              <div className="who">{view.waiting} {view.waiting === 1 ? "student" : "students"} in · Teams are picked when the game starts</div>
+              <div className="who">{view.waiting} {view.waiting === 1 ? "student" : "students"} in</div>
             </div>
           ) : view.phase === "ended" ? (
             <div className="stage"><div className="prompt">Thanks for playing!</div></div>
