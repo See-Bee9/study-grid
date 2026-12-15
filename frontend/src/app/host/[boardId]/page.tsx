@@ -59,6 +59,23 @@ export default function HostPage() {
     return () => ch.close();
   }, [state, ended]);
 
+  // When a team is added, scroll to its card and flash it, since a long class list can push it out of view.
+  const seenTeams = useRef<Set<string> | null>(null);
+  const [newTeam, setNewTeam] = useState<string | null>(null);
+  useEffect(() => {
+    if (!state) return;
+    const teams = state.players.filter((p) => p.isLocal).map((p) => p.id);
+    if (seenTeams.current) {
+      const added = teams.find((id) => !seenTeams.current!.has(id));
+      if (added) {
+        // eslint-disable-next-line react-hooks/set-state-in-effect -- highlight follows a server update
+        setNewTeam(added);
+        requestAnimationFrame(() => document.getElementById(`player-${added}`)?.scrollIntoView({ behavior: "smooth", block: "center" }));
+      }
+    }
+    seenTeams.current = new Set(teams);
+  }, [state]);
+
   const openDisplay = () => {
     if (!state) return;
     window.open(`/display/${state.code}`, `sg-display-${state.code}`, "popup,width=1280,height=760");
@@ -72,7 +89,8 @@ export default function HostPage() {
 
   const byId = Object.fromEntries(state.players.map((p) => [p.id, p]));
   const joinUrl = typeof window !== "undefined" ? `${window.location.host}/join` : "/join";
-  const ranked = [...state.players].sort((a, b) => b.score - a.score);
+  // Highest score first; on a tie, hand-scored teams come before students so a new team is easy to find.
+  const ranked = [...state.players].sort((a, b) => b.score - a.score || Number(b.isLocal) - Number(a.isLocal));
 
   if (ended) {
     return (
@@ -139,7 +157,7 @@ export default function HostPage() {
         {state.players.length === 0 && <p className="muted" style={{ margin: 0 }}>Waiting for players. Each student gets a random nickname when they join; nobody types a name. You can also add teams without devices and award points by hand.</p>}
         <div className="scoreboard">
           {ranked.map((p) => (
-            <div key={p.id} className={`score ${state.buzzQueue[0] === p.id ? "buzzed" : ""} ${p.connected ? "" : "offline"}`}>
+            <div key={p.id} id={`player-${p.id}`} className={`score ${p.id === newTeam ? "fresh" : ""} ${state.buzzQueue[0] === p.id ? "buzzed" : ""} ${p.connected ? "" : "offline"}`}>
               <div className="name">{p.name}</div>
               <div className="pts">{p.score}</div>
               <div className="row" style={{ gap: 4 }}>

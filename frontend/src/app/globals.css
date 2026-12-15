@@ -143,6 +143,8 @@ label { font-weight: 600; font-size: .75rem; color: var(--label); display: block
 .score .name { font-weight: 700; font-size: .9rem; }
 .score .pts { font-size: 1.6rem; font-weight: 800; color: var(--blue); }
 .score.buzzed { border-color: var(--good); box-shadow: 0 0 0 3px rgba(16,185,129,.2); }
+.score.fresh { animation: fresh-team 1.6s ease-out; }
+@keyframes fresh-team { 0%, 40% { border-color: var(--blue); box-shadow: 0 0 0 4px rgba(37,99,235,.25); } 100% { box-shadow: 0 0 0 0 rgba(37,99,235,0); } }
 .score.offline { opacity: .5; }
 
 .room-code { font-size: 2rem; font-weight: 800; letter-spacing: .1em; color: var(--blue); line-height: 1; }
