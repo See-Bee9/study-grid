@@ -63,7 +63,7 @@ public static class ApiEndpoints
             var mine = me?.Sub ?? "";
             var all = me?.IsAdmin() == true;
             var list = await db.Boards.Where(b => b.IsShared || b.OwnerSub == mine || all)
-                .OrderByDescending(b => b.UpdatedAt).ToListAsync();
+                .OrderBy(b => b.Id).ToListAsync(); // oldest first
             return list.Select(b => new BoardSummary(b.Id, b.Title, b.Subject, b.OwnerName, b.IsShared,
                 b.OwnerSub == mine, b.GetContent().Categories.Count, b.UpdatedAt));
         }).AddEndpointFilter(teacherOnly);
