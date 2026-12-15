@@ -73,7 +73,7 @@ export default function DisplayPage() {
               <div className="prompt">{view.clue.prompt}</div>
               {view.clue.answer && <div className="answer">{view.clue.answer}</div>}
               {view.answeredBy && <div className="who"><b>{view.answeredBy}</b> got it!</div>}
-              {view.buzzedFirst && <div className="who"><b>{view.buzzedFirst}</b> buzzed in first</div>}
+              {view.buzzedFirst && <div className="buzzed">{view.buzzedFirst}</div>}
             </div>
           )}
         </>

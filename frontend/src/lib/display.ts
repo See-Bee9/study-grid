@@ -35,9 +35,8 @@ export function toDisplayView(s: RoomState, joinUrl: string, ended: boolean): Di
     clue: s.current && s.phase !== "board"
       ? { category: s.current.category, points: s.current.points, prompt: s.current.prompt, answer: revealed ? s.current.answer : null }
       : null,
-    buzzedFirst: s.phase === "clue" && s.buzzQueue[0]
-      ? [name(s.buzzQueue[0]), name(s.buzzedBy?.[s.buzzQueue[0]])].filter(Boolean).join(" · ")
-      : null,
+    // Just the team (or player, in games without teams): no student nickname on the projector.
+    buzzedFirst: s.phase === "clue" && s.buzzQueue[0] ? name(s.buzzQueue[0]) : null,
     answeredBy: revealed ? name(s.answeredBy) : null,
     scores: ended ? finalScores(s) : null,
   };
