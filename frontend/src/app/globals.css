@@ -95,7 +95,7 @@ body:has(.boards-panel) .footer, body:has(.boards-panel) .topbar { border-color:
 .boards-panel { color: #fff; display: flex; flex-direction: column; gap: 20px; }
 .boards-panel > .row h2 { color: #fff; }
 .boards-panel > .muted, .boards-panel > .error { color: #bfdbfe; margin: 0; }
-.boards-panel .card { background: #e8ecf2; border-color: transparent; box-shadow: 0 6px 18px rgba(2,6,23,.25); color: var(--ink, #0f172a); }
+.boards-panel .card { border-radius: 0; background: #e8ecf2; border-color: transparent; box-shadow: 0 6px 18px rgba(2,6,23,.25); color: var(--ink, #0f172a); }
 .boards-panel .card .btn.ghost { background: transparent; border-color: #cbd5e1; }
 .boards-panel > .row .btn { background: var(--gold); color: var(--blue-deep); }
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; }
