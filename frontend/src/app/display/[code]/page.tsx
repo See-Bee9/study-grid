@@ -44,11 +44,17 @@ export default function DisplayPage() {
         <>
           <div className="bar">
             <h1>{view.boardTitle}</h1>
-            {view.phase !== "ended" && (
+            {view.phase !== "ended" && view.phase !== "waiting" && (
               <div className="join">Join at <span style={{ color: "#fff" }}>{view.joinUrl}</span><br />Code <b>{showCode(view.code)}</b></div>
             )}
           </div>
-          {view.phase === "ended" ? (
+          {view.phase === "waiting" ? (
+            <div className="stage">
+              <div className="who">Join at <b>{view.joinUrl}</b> with code</div>
+              <div className="code">{showCode(view.code)}</div>
+              <div className="who">{view.waiting} {view.waiting === 1 ? "student" : "students"} in · Teams are picked when the game starts</div>
+            </div>
+          ) : view.phase === "ended" ? (
             <div className="stage"><div className="prompt">Thanks for playing!</div></div>
           ) : view.phase === "board" || !view.clue ? (
             <BoardGrid categories={view.categories} onPick={(cat, clue) => channel.current?.postMessage({ type: "pick", cat, clue })} />

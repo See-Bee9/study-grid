@@ -1,3 +1,4 @@
+using System.Security.Cryptography;
 using Microsoft.AspNetCore.SignalR;
 using StudyGrid.Api.Data;
 
@@ -13,8 +14,10 @@ public class Player
     /// <summary>A nickname the site assigned ("Swift Otter", "Team 2"). Never typed by anyone.</summary>
     public required string Name { get; init; }
     public int Score { get; set; }
-    /// <summary>Teams added by the host that have no device of their own.</summary>
+    /// <summary>True for the game's teams (Team 1 to 3), which students play for. Teams have no device of their own.</summary>
     public bool IsLocal { get; init; }
+    /// <summary>The team a student's device plays for. Null for the teams themselves.</summary>
+    public string? TeamId { get; set; }
     public string? ConnectionId { get; set; }
 }
 
@@ -28,10 +31,14 @@ public class Room
     public List<Player> Players { get; } = [];
     public HashSet<string> UsedClues { get; } = [];
     public Phase Phase { get; set; } = Phase.Board;
+    /// <summary>False while the class is in the waiting room. Teams are dealt when the host starts the game.</summary>
+    public bool Started { get; private set; }
     public int? CurCat { get; set; }
     public int? CurClue { get; set; }
     public List<string> BuzzQueue { get; } = [];
     public HashSet<string> LockedOut { get; } = [];
+    /// <summary>In team play: which student's buzz put each team in the queue (team id → student id).</summary>
+    public Dictionary<string, string> BuzzedBy { get; } = [];
     public string? AnsweredBy { get; set; }
     public DateTime LastActivity { get; set; } = DateTime.UtcNow;
     public object Sync { get; } = new();
@@ -44,34 +51,75 @@ public class Room
 
     // ---------- Host actions (call inside lock (Sync)); shared by the host page and the MCP tools ----------
 
-    /// <summary>Adds a team with no device of its own, named "Team 1", "Team 2" and so on.</summary>
-    public Player AddTeam()
+    /// <summary>Every game has exactly this many teams, "Team 1" to "Team 3". Students are dealt onto them.</summary>
+    public const int TeamCount = 3;
+
+    public IEnumerable<Player> Teams => Players.Where(p => p.IsLocal);
+
+    /// <summary>Called once when the room is made.</summary>
+    public void CreateTeams()
     {
-        if (Players.Count >= MaxPlayers) throw new HubException("Room is full.");
-        var n = 1;
-        while (Players.Any(x => x.Name == $"Team {n}")) n++;
-        var p = new Player { Id = NewId(), Name = $"Team {n}", IsLocal = true };
-        Players.Add(p);
-        return p;
+        for (var n = 1; n <= TeamCount; n++) Players.Add(new Player { Id = NewId(), Name = $"Team {n}", IsLocal = true });
     }
 
-    /// <summary>Adds a student's device under a nickname the site picks. The key lets that browser rejoin.</summary>
+    // Team order for the next few joiners: a fresh shuffle of all teams each time it runs out. Joiners take
+    // the first team in it that is among the smallest, so teams stay within one student of each other, and
+    // students who join one after another land on different teams in an order nobody can predict.
+    private readonly List<string> _deal = [];
+
+    private string NextTeam()
+    {
+        var counts = Teams.ToDictionary(t => t.Id, t => Players.Count(p => p.TeamId == t.Id));
+        var fewest = counts.Values.Min();
+        for (var attempt = 0; attempt < 2; attempt++)
+        {
+            if (_deal.Count == 0) _deal.AddRange(counts.Keys.OrderBy(_ => RandomNumberGenerator.GetInt32(int.MaxValue)));
+            var pick = _deal.FirstOrDefault(id => counts.GetValueOrDefault(id, int.MaxValue) == fewest);
+            if (pick is not null) { _deal.Remove(pick); return pick; }
+            _deal.Clear(); // the smallest team already had its turn in this shuffle: start a new one
+        }
+        return counts.First(kv => kv.Value == fewest).Key;
+    }
+
+    /// <summary>Who answers for this player: their team (students), or the team itself.</summary>
+    public string Side(Player p) => p.TeamId ?? p.Id;
+
+    /// <summary>
+    /// Ends the waiting room: shuffles everyone who has joined and deals them round-robin onto the teams,
+    /// so the order students joined in decides nothing.
+    /// </summary>
+    public void Start()
+    {
+        if (Started) return;
+        var teams = Teams.ToList();
+        var students = Players.Where(p => !p.IsLocal).OrderBy(_ => RandomNumberGenerator.GetInt32(int.MaxValue)).ToList();
+        for (var i = 0; i < students.Count; i++) students[i].TeamId = teams[i % teams.Count].Id;
+        Started = true;
+    }
+
+    /// <summary>
+    /// Adds a student's device under a nickname the site picks. In the waiting room they have no team yet;
+    /// after the start, a late joiner goes onto the smallest team. The key lets that browser rejoin.
+    /// </summary>
     public Player AddPlayer(string key)
     {
-        if (Players.Count >= MaxPlayers) throw new HubException("This game is full.");
-        var p = new Player { Id = NewId(), Key = key, Name = Nicknames.Pick(n => Players.Any(x => x.Name == n)) };
+        if (Players.Count >= MaxPlayers + TeamCount) throw new HubException("This game is full.");
+        var p = new Player { Id = NewId(), Key = key, Name = Nicknames.Pick(n => Players.Any(x => x.Name == n)), TeamId = Started ? NextTeam() : null };
         Players.Add(p);
         return p;
     }
 
+    /// <summary>Removes a student. The three teams stay.</summary>
     public void RemovePlayer(string playerId)
     {
+        if (Players.Any(p => p.Id == playerId && p.IsLocal)) throw new HubException("Teams can't be removed.");
         Players.RemoveAll(p => p.Id == playerId);
-        BuzzQueue.Remove(playerId);
+        foreach (var kv in BuzzedBy.Where(kv => kv.Value == playerId).ToList()) BuzzedBy.Remove(kv.Key);
     }
 
     public void OpenClue(int cat, int clue)
     {
+        if (!Started) throw new HubException("Start the game first.");
         if (cat < 0 || cat >= Board.Categories.Count || clue < 0 || clue >= Board.Categories[cat].Clues.Count)
             throw new HubException("No such clue.");
         CurCat = cat;
@@ -79,6 +127,7 @@ public class Room
         Phase = Phase.Clue;
         BuzzQueue.Clear();
         LockedOut.Clear();
+        BuzzedBy.Clear();
         AnsweredBy = null;
         UsedClues.Add(ClueKey(cat, clue));
     }
@@ -112,6 +161,7 @@ public class Room
         CurCat = CurClue = null;
         BuzzQueue.Clear();
         LockedOut.Clear();
+        BuzzedBy.Clear();
         AnsweredBy = null;
     }
 
@@ -134,12 +184,13 @@ public class Room
             code = Code,
             boardTitle = BoardTitle,
             phase = Phase.ToString().ToLowerInvariant(),
+            started = Started,
             categories = Board.Categories.Select((c, ci) => new
             {
                 name = c.Name,
                 clues = c.Clues.Select((cl, i) => new { points = cl.Points, used = UsedClues.Contains(ClueKey(ci, i)) }),
             }),
-            players = Players.Select(p => new { id = p.Id, name = p.Name, score = p.Score, isLocal = p.IsLocal, connected = p.IsLocal || p.ConnectionId != null }),
+            players = Players.Select(p => new { id = p.Id, name = p.Name, score = p.Score, isLocal = p.IsLocal, teamId = p.TeamId, connected = p.IsLocal || p.ConnectionId != null }),
             current = current is null ? null : new
             {
                 cat = CurCat,
@@ -150,6 +201,7 @@ public class Room
                 answer = forHost || Phase == Phase.Reveal ? current.Answer : null,
             },
             buzzQueue = BuzzQueue,
+            buzzedBy = BuzzedBy,
             lockedOut = LockedOut,
             answeredBy = AnsweredBy,
             remaining = Board.Categories.Sum(c => c.Clues.Count) - UsedClues.Count,

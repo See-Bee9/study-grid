@@ -53,28 +53,11 @@ export default function HostPage() {
     ch.onmessage = (e: MessageEvent<{ type: string; cat?: number; clue?: number }>) => {
       if (e.data?.type === "hello") send();
       // A tile clicked in the projector window opens that clue here, exactly like clicking it on this screen.
-      if (e.data?.type === "pick" && state.phase === "board" && !ended)
+      if (e.data?.type === "pick" && state.started && state.phase === "board" && !ended)
         hub.current?.invoke("OpenClue", state.code, e.data.cat, e.data.clue).catch((err) => setError(hubErrorMessage(err)));
     };
     return () => ch.close();
   }, [state, ended]);
-
-  // When a team is added, scroll to its card and flash it, since a long class list can push it out of view.
-  const seenTeams = useRef<Set<string> | null>(null);
-  const [newTeam, setNewTeam] = useState<string | null>(null);
-  useEffect(() => {
-    if (!state) return;
-    const teams = state.players.filter((p) => p.isLocal).map((p) => p.id);
-    if (seenTeams.current) {
-      const added = teams.find((id) => !seenTeams.current!.has(id));
-      if (added) {
-        // eslint-disable-next-line react-hooks/set-state-in-effect -- highlight follows a server update
-        setNewTeam(added);
-        requestAnimationFrame(() => document.getElementById(`player-${added}`)?.scrollIntoView({ behavior: "smooth", block: "center" }));
-      }
-    }
-    seenTeams.current = new Set(teams);
-  }, [state]);
 
   const openDisplay = () => {
     if (!state) return;
@@ -90,7 +73,18 @@ export default function HostPage() {
   const byId = Object.fromEntries(state.players.map((p) => [p.id, p]));
   const joinUrl = typeof window !== "undefined" ? `${window.location.host}/join` : "/join";
   // Highest score first; on a tie, hand-scored teams come before students so a new team is easy to find.
-  const ranked = [...state.players].sort((a, b) => b.score - a.score || Number(b.isLocal) - Number(a.isLocal));
+  // Every game has three teams; students' buzzes and points go to their team.
+  const teams = state.players.filter((p) => p.isLocal);
+  const teamPlay = teams.length > 0; // games started before teams were built in have none
+  const studentCount = state.players.length - teams.length;
+  const members = (teamId: string) => state.players.filter((p) => p.teamId === teamId);
+  // "Team 2 (Swift Otter)" in team play, or just the student's nickname.
+  const sideLabel = (id: string) => {
+    const by = state.buzzedBy?.[id];
+    return by ? `${byId[id]?.name} (${byId[by]?.name ?? "?"})` : byId[id]?.name;
+  };
+  // Highest score first; on a tie, hand-scored teams come before students so a new team is easy to find.
+  const ranked = (teamPlay ? teams : [...state.players]).sort((a, b) => b.score - a.score || Number(b.isLocal) - Number(a.isLocal));
 
   if (ended) {
     return (
@@ -116,12 +110,26 @@ export default function HostPage() {
       </div>
       <div className="toolbar">
         <button className="btn small" title="Opens the board in its own window. Drag it to the projector; answers and scores stay here." onClick={openDisplay}>Open board window</button>
-        <button className="btn small secondary" title="A team with no device of its own. You score it by hand." onClick={() => call("AddTeam")}>Add a team</button>
         <span className="muted" style={{ fontSize: ".85rem", marginLeft: 4 }}>{state.remaining} clues left</span>
         <button className="btn small ghost" style={{ marginLeft: "auto" }} onClick={() => { if (confirm("End the game for everyone?")) call("EndGame"); }}>End game</button>
       </div>
 
-      {state.phase === "board" || !state.current ? (
+      {!state.started ? (
+        <div className="waiting-room">
+          <div className="eyebrow" style={{ color: "var(--gold)" }}>Waiting room</div>
+          <div className="count">{studentCount} {studentCount === 1 ? "student" : "students"} in</div>
+          <p>When everyone&apos;s in, start the game. Students are shuffled onto Team 1, 2 and 3; anyone who joins later goes onto the smallest team.</p>
+          <div className="row" style={{ justifyContent: "center", gap: 6, maxWidth: 900 }}>
+            {state.players.filter((p) => !p.isLocal).map((p) => (
+              <span key={p.id} className={`chip ${p.connected ? "" : "offline"}`}>
+                {p.name}
+                <button className="chip-x" title={`Remove ${p.name} from the game`} onClick={() => call("RemovePlayer", p.id)}>×</button>
+              </span>
+            ))}
+          </div>
+          <button className="btn" style={{ fontSize: "1.1rem", padding: "14px 32px" }} onClick={() => call("StartGame")}>Start game</button>
+        </div>
+      ) : state.phase === "board" || !state.current ? (
         <BoardGrid categories={state.categories} onPick={(cat, clue) => call("OpenClue", cat, clue)} />
       ) : (
         <div className="clue-view">
@@ -132,12 +140,12 @@ export default function HostPage() {
           {state.phase === "reveal" && state.answeredBy && <div style={{ fontWeight: 800 }}>{byId[state.answeredBy]?.name} got it!</div>}
           {state.phase === "clue" && state.buzzQueue.length > 0 && (
             <div className="stack" style={{ alignItems: "center" }}>
-              <div style={{ fontSize: "1.3rem", fontWeight: 800 }}><span style={{ color: "var(--gold)" }}>{byId[state.buzzQueue[0]]?.name}</span> buzzed in first</div>
+              <div style={{ fontSize: "1.3rem", fontWeight: 800 }}><span style={{ color: "var(--gold)" }}>{sideLabel(state.buzzQueue[0])}</span> buzzed in first</div>
               <div className="row">
                 <button className="btn good" onClick={() => call("Judge", state.buzzQueue[0], true)}>Correct</button>
                 <button className="btn bad" onClick={() => call("Judge", state.buzzQueue[0], false)}>Incorrect</button>
               </div>
-              {state.buzzQueue.length > 1 && <div className="host-note">Next: {state.buzzQueue.slice(1).map((id) => byId[id]?.name).join(", ")}</div>}
+              {state.buzzQueue.length > 1 && <div className="host-note">Next: {state.buzzQueue.slice(1).map(sideLabel).join(", ")}</div>}
             </div>
           )}
           <div className="row" style={{ justifyContent: "center" }}>
@@ -149,29 +157,41 @@ export default function HostPage() {
         </div>
       )}
 
-      <div className="card" style={{ padding: 20 }}>
+      {state.started && <div className="card" style={{ padding: 20 }}>
         <div className="section-head">
-          <h3>Players &amp; teams <span className="muted" style={{ fontWeight: 600 }}>({state.players.length})</span></h3>
+          <h3>{teamPlay
+            ? <>Teams <span className="muted" style={{ fontWeight: 600 }}>({teams.length} teams, {studentCount} students)</span></>
+            : <>Players <span className="muted" style={{ fontWeight: 600 }}>({state.players.length})</span></>}</h3>
           <span className="muted" style={{ fontSize: ".8rem" }}>Only you see scores</span>
         </div>
-        {state.players.length === 0 && <p className="muted" style={{ margin: 0 }}>Waiting for players. Each student gets a random nickname when they join; nobody types a name. You can also add teams without devices and award points by hand.</p>}
-        <div className="scoreboard">
+        {studentCount === 0 && <p className="muted" style={{ margin: 0 }}>Waiting for players. Each student gets a random nickname when they join; nobody types a name. Students are dealt onto the three teams as they join.</p>}
+        <div className={`scoreboard ${teamPlay ? "teams" : ""}`}>
           {ranked.map((p) => (
-            <div key={p.id} id={`player-${p.id}`} className={`score ${p.id === newTeam ? "fresh" : ""} ${state.buzzQueue[0] === p.id ? "buzzed" : ""} ${p.connected ? "" : "offline"}`}>
+            <div key={p.id} className={`score ${state.buzzQueue[0] === p.id ? "buzzed" : ""} ${p.connected ? "" : "offline"}`}>
               <div className="name">{p.name}</div>
               <div className="pts">{p.score}</div>
+              {p.isLocal && (
+                <div className="members">
+                  {members(p.id).length === 0
+                    ? <span className="muted">No students yet</span>
+                    : members(p.id).map((m) => <span key={m.id} className={`chip small ${m.connected ? "" : "offline"}`}>
+                        {m.name}
+                        <button className="chip-x" title={`Remove ${m.name} from the game`} onClick={() => call("RemovePlayer", m.id)}>×</button>
+                      </span>)}
+                </div>
+              )}
               <div className="row" style={{ gap: 4 }}>
                 {state.phase === "clue" && state.current && !state.lockedOut.includes(p.id) && (
                   <button className="btn small good" title="Award this clue" onClick={() => call("Judge", p.id, true)}>✓</button>
                 )}
                 <button className="btn small ghost" title="+100" onClick={() => call("AdjustScore", p.id, 100)}>+100</button>
                 <button className="btn small ghost" title="-100" onClick={() => call("AdjustScore", p.id, -100)}>−100</button>
-                <button className="btn small ghost" title="Remove" onClick={() => call("RemovePlayer", p.id)}>×</button>
+                {!p.isLocal && <button className="btn small ghost" title="Remove" onClick={() => call("RemovePlayer", p.id)}>×</button>}
               </div>
             </div>
           ))}
         </div>
-      </div>
+      </div>}
     </div>
   );
 }

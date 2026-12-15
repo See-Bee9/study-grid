@@ -250,10 +250,11 @@ public class TeacherTools(AppDb db, RoomManager rooms, GameBroadcaster game, IHt
         lock (room.Sync) return GameView(room);
     }
 
-    [McpServerTool(Name = "add_team", Title = "Add team"), Description("Adds a team that has no device of its own, named \"Team 1\", \"Team 2\" and so on; you score it from here or the host screen.")]
-    public Task<object> AddTeam(string code) => Act(code, r => r.AddTeam());
+    [McpServerTool(Name = "begin_play", Idempotent = true, Title = "Start play"),
+     Description("Closes the waiting room: deals the students who have joined onto Team 1, 2 and 3 at random and unlocks the board. Students who join later go onto the smallest team. Do this before open_clue.")]
+    public Task<object> BeginPlay(string code) => Act(code, r => r.Start());
 
-    [McpServerTool(Name = "remove_player", Destructive = true, Title = "Remove player"), Description("Removes a player or team from the game, by name or id.")]
+    [McpServerTool(Name = "remove_player", Destructive = true, Title = "Remove player"), Description("Removes a student from the game, by nickname or id. The three teams always stay.")]
     public Task<object> RemovePlayer(string code, [Description("Player nickname or id from get_game.")] string player) =>
         Act(code, r => r.RemovePlayer(FindPlayer(r, player).Id));
 
@@ -262,9 +263,9 @@ public class TeacherTools(AppDb db, RoomManager rooms, GameBroadcaster game, IHt
         Act(code, r => r.OpenClue(categoryNumber - 1, clueNumber - 1));
 
     [McpServerTool(Name = "judge_response", Title = "Judge response"),
-     Description("Marks a player's response correct (adds the clue's points and reveals the answer) or incorrect (locks them out of this clue so others can buzz).")]
-    public Task<object> JudgeResponse(string code, [Description("Player nickname or id.")] string player, bool correct) =>
-        Act(code, r => r.Judge(FindPlayer(r, player).Id, correct));
+     Description("Marks a team's response correct (adds the clue's points to the team and reveals the answer) or incorrect (locks the team out of this clue so other teams can buzz).")]
+    public Task<object> JudgeResponse(string code, [Description("Team name or id, or a student's nickname (counts for their team).")] string player, bool correct) =>
+        Act(code, r => r.Judge(r.Side(FindPlayer(r, player)), correct));
 
     [McpServerTool(Name = "reveal_answer", Idempotent = true, Title = "Reveal answer"), Description("Shows the open clue's answer to everyone.")]
     public Task<object> RevealAnswer(string code) => Act(code, r => r.Reveal());
@@ -272,7 +273,7 @@ public class TeacherTools(AppDb db, RoomManager rooms, GameBroadcaster game, IHt
     [McpServerTool(Name = "back_to_board", Idempotent = true, Title = "Back to board"), Description("Closes the clue and returns everyone to the board.")]
     public Task<object> BackToBoard(string code) => Act(code, r => r.BackToBoard());
 
-    [McpServerTool(Name = "adjust_score", Title = "Adjust score"), Description("Adds (or with a negative number, subtracts) points for a player or team.")]
+    [McpServerTool(Name = "adjust_score", Title = "Adjust score"), Description("Adds (or with a negative number, subtracts) points for a team.")]
     public Task<object> AdjustScore(string code, [Description("Player nickname or id.")] string player, int points) =>
         Act(code, r => r.AdjustScore(FindPlayer(r, player).Id, points));
 
@@ -326,6 +327,7 @@ public class TeacherTools(AppDb db, RoomManager rooms, GameBroadcaster game, IHt
         {
             code = r.Code,
             board = r.BoardTitle,
+            waitingRoom = !r.Started,
             phase = r.Phase switch { Phase.Board => "board (no clue open)", Phase.Clue => "clue open, students can buzz", _ => "answer revealed" },
             categories = r.Board.Categories.Select((c, ci) => new
             {
@@ -333,7 +335,7 @@ public class TeacherTools(AppDb db, RoomManager rooms, GameBroadcaster game, IHt
                 name = c.Name,
                 clues = c.Clues.Select((cl, i) => new { number = i + 1, points = cl.Points, used = r.UsedClues.Contains(Room.ClueKey(ci, i)) }),
             }),
-            players = r.Players.OrderByDescending(p => p.Score).Select(p => new { id = p.Id, name = p.Name, score = p.Score, team = p.IsLocal, connected = p.IsLocal || p.ConnectionId != null }),
+            players = r.Players.OrderByDescending(p => p.Score).Select(p => new { id = p.Id, name = p.Name, score = p.Score, team = p.IsLocal, onTeam = p.TeamId is null ? null : r.Players.FirstOrDefault(t => t.Id == p.TeamId)?.Name, connected = p.IsLocal || p.ConnectionId != null }),
             openClue = cur is null ? null : new
             {
                 categoryNumber = r.CurCat + 1,
@@ -343,7 +345,7 @@ public class TeacherTools(AppDb db, RoomManager rooms, GameBroadcaster game, IHt
                 prompt = cur.Prompt,
                 answer = cur.Answer,
             },
-            buzzedIn = r.BuzzQueue.Select(Name),
+            buzzedIn = r.BuzzQueue.Select(id => r.BuzzedBy.TryGetValue(id, out var by) ? $"{Name(id)} ({Name(by)})" : Name(id)),
             lockedOut = r.LockedOut.Select(Name),
             answeredBy = r.AnsweredBy is { } a ? Name(a) : null,
             cluesLeft = r.Board.Categories.Sum(c => c.Clues.Count) - r.UsedClues.Count,

@@ -30,9 +30,13 @@ export type RoomState = {
   boardTitle: string;
   phase: "board" | "clue" | "reveal";
   categories: { name: string; clues: { points: number; used: boolean }[] }[];
-  players: { id: string; name: string; score: number; isLocal: boolean; connected: boolean }[];
+  players: { id: string; name: string; score: number; isLocal: boolean; teamId: string | null; connected: boolean }[];
   current: null | { cat: number; clue: number; category: string; points: number; prompt: string; answer: string | null };
+  /** False while students are in the waiting room. */
+  started: boolean;
   buzzQueue: string[];
+  /** Team play: which student's buzz queued each team (team id → student id). */
+  buzzedBy: Record<string, string>;
   lockedOut: string[];
   answeredBy: string | null;
   remaining: number;

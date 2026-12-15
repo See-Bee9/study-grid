@@ -9,7 +9,9 @@ export type DisplayView = {
   code: string;
   boardTitle: string;
   joinUrl: string;
-  phase: RoomState["phase"] | "ended";
+  phase: RoomState["phase"] | "ended" | "waiting";
+  /** Students in the waiting room (shown before the start). */
+  waiting: number;
   categories: RoomState["categories"];
   clue: null | { category: string; points: number; prompt: string; answer: string | null };
   buzzedFirst: string | null;
@@ -25,12 +27,15 @@ export function toDisplayView(s: RoomState, joinUrl: string, ended: boolean): Di
     code: s.code,
     boardTitle: s.boardTitle,
     joinUrl,
-    phase: ended ? "ended" : s.phase,
+    phase: ended ? "ended" : !s.started ? "waiting" : s.phase,
+    waiting: s.players.filter((p) => !p.isLocal).length,
     categories: s.categories,
     clue: s.current && s.phase !== "board"
       ? { category: s.current.category, points: s.current.points, prompt: s.current.prompt, answer: revealed ? s.current.answer : null }
       : null,
-    buzzedFirst: s.phase === "clue" ? name(s.buzzQueue[0]) : null,
+    buzzedFirst: s.phase === "clue" && s.buzzQueue[0]
+      ? [name(s.buzzQueue[0]), name(s.buzzedBy?.[s.buzzQueue[0]])].filter(Boolean).join(" · ")
+      : null,
     answeredBy: revealed ? name(s.answeredBy) : null,
   };
 }

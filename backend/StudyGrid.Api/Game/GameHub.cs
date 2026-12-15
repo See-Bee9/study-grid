@@ -40,7 +40,8 @@ public class GameHub(RoomManager rooms, Accounts accounts, AppDb db, GameBroadca
         await Broadcast(room);
     }
 
-    public Task AddTeam(string code) => HostAction(code, room => room.AddTeam());
+    /// <summary>Closes the waiting room and deals the students onto the three teams.</summary>
+    public Task StartGame(string code) => HostAction(code, room => room.Start());
 
     public Task RemovePlayer(string code, string playerId) => HostAction(code, room => room.RemovePlayer(playerId));
 
@@ -103,8 +104,11 @@ public class GameHub(RoomManager rooms, Accounts accounts, AppDb db, GameBroadca
         lock (room.Sync)
         {
             var p = room.Players.FirstOrDefault(x => x.ConnectionId == Context.ConnectionId);
-            if (p is null || room.Phase != Phase.Clue || room.LockedOut.Contains(p.Id) || room.BuzzQueue.Contains(p.Id)) return;
-            room.BuzzQueue.Add(p.Id);
+            if (p is null || room.Phase != Phase.Clue) return;
+            var side = room.Side(p); // in team play the first buzz from anyone on a team queues the team
+            if (room.LockedOut.Contains(side) || room.BuzzQueue.Contains(side)) return;
+            room.BuzzQueue.Add(side);
+            if (side != p.Id) room.BuzzedBy[side] = p.Id;
             room.LastActivity = DateTime.UtcNow;
         }
         await Broadcast(room);

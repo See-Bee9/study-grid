@@ -2,7 +2,7 @@
 
 A classroom review game: a grid of categories and point values where players pick a square, see a clue, and give the answer. Built for [jmsgameguides.net](https://jmsgameguides.net).
 
-- **Class game:** the teacher hosts a board from their laptop. Students join on their own laptops with a short game code, are given a random nickname (nobody types a name), see each clue on their screen, and buzz in. The teacher marks answers correct or incorrect. Teams without devices can be added and scored by hand.
+- **Class game:** the teacher hosts a board from their laptop. Students join on their own laptops with a short game code, are given a random nickname (nobody types a name), see each clue on their screen, and buzz in. The teacher marks answers correct or incorrect. Students wait in a waiting room until the teacher presses Start game; then everyone is shuffled onto Team 1, 2 and 3 (late joiners go to the smallest team). A buzz counts for the team, and points go to the team.
 - **No student accounts:** students never sign in and the site stores nothing about them. Teachers have accounts created from **invite links**: the site admin makes a link on the admin page, emails it to the teacher by hand, and the teacher picks a username and password. Links work once and expire after 7 days. Forgotten passwords get a reset link the same way. No email service or outside login provider is involved.
 - **AI assistants (MCP):** teachers can connect Claude (or any MCP client) to build boards from their notes, import questions, and run a live game. See [Connect an AI assistant](#connect-an-ai-assistant-mcp).
 - **Board editor:** build boards by hand or paste four columns (`Category | Points | Clue | Answer`) straight from a spreadsheet.
@@ -71,7 +71,7 @@ Deployed like family-dashboard: systemd services behind the droplet's nginx, no 
 The API serves a [Model Context Protocol](https://modelcontextprotocol.io) server at `/mcp` (Streamable HTTP, stateless). Its 23 tools act as the signed-in teacher:
 
 - **Boards:** `list_boards`, `get_board`, `create_board`, `update_board`, `add_category`, `edit_category`, `edit_clue`, `remove_category`, `delete_board`, `import_questions` (CSV or tab-separated rows: Category, Question, Answer[, Points])
-- **Live games:** `start_game` (returns the student code and a host-screen link), `list_games`, `get_game`, `set_class_list`, `add_team`, `remove_player`, `open_clue`, `judge_response`, `reveal_answer`, `back_to_board`, `adjust_score`, `end_game`. Changes reach the host screen and students' laptops instantly over SignalR.
+- **Live games:** `start_game` (returns the student code and a host-screen link), `list_games`, `get_game`, `begin_play`, `remove_player`, `open_clue`, `judge_response`, `reveal_answer`, `back_to_board`, `adjust_score`, `end_game`. Changes reach the host screen and students' laptops instantly over SignalR.
 - `whoami`
 
 **Sign-in.** Study Grid is its own OAuth 2.1 authorization server, following the MCP authorization spec, so it works as a Claude custom connector with no keys to copy:

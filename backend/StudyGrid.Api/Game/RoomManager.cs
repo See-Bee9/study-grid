@@ -14,6 +14,7 @@ public class RoomManager
         while (true)
         {
             var room = new Room { Code = ApiEndpoints.NewCode(CodeLength), HostSub = hostSub, BoardTitle = title, Board = board };
+            room.CreateTeams();
             if (_rooms.TryAdd(room.Code, room)) return room;
         }
     }

@@ -103,12 +103,16 @@ export default function PlayPage() {
 
   const player = state?.players.find((p) => p.id === playerId);
   if (ended) {
-    const ranked = [...(state?.players ?? [])].sort((a, b) => b.score - a.score);
-    const place = ranked.findIndex((p) => p.id === playerId) + 1;
+    const team = player?.teamId ? state?.players.find((p) => p.id === player.teamId) : null;
+    const sides = (state?.players ?? []).filter((p) => (team ? p.isLocal : !p.teamId));
+    const ranked = [...sides].sort((a, b) => b.score - a.score);
+    const place = ranked.findIndex((p) => p.id === (team?.id ?? playerId)) + 1;
     return (
       <div className="card narrow stack" style={{ textAlign: "center" }}>
         <h1>Game over</h1>
-        <p style={{ fontSize: "1.3rem" }}>You finished #{place} with <b>{player?.score ?? 0}</b> points.</p>
+        <p style={{ fontSize: "1.3rem" }}>
+          {team ? <>{team.name} finished #{place} with <b>{team.score}</b> points.</> : <>You finished #{place} with <b>{player?.score ?? 0}</b> points.</>}
+        </p>
       </div>
     );
   }
@@ -124,19 +128,26 @@ export default function PlayPage() {
     return <p className="muted">Joining game {showCode(code)}…</p>;
   }
 
-  const inQueue = state.buzzQueue.indexOf(player.id);
-  const locked = state.lockedOut.includes(player.id);
+  // In team play the team buzzes, gets locked out and scores as one.
+  const team = player.teamId ? state.players.find((p) => p.id === player.teamId) ?? null : null;
+  const side = team?.id ?? player.id;
+  const inQueue = state.buzzQueue.indexOf(side);
+  const locked = state.lockedOut.includes(side);
+  const teammateBuzzed = team && inQueue >= 0 && state.buzzedBy?.[side] !== player.id;
   const canBuzz = state.phase === "clue" && !locked && inQueue < 0;
 
   // The buzzer shows its state in its own face, like the mockups: ready, first, in line, or locked.
   let face = { cls: "locked", big: "Locked", small: "Wait for the clue" };
-  if (state.phase === "clue") {
-    if (inQueue === 0) face = { cls: "first", big: "You're 1st!", small: "Answer out loud" };
-    else if (inQueue > 0) face = { cls: "queued", big: `#${inQueue + 1} in line`, small: "Hang tight" };
+  if (!state.started) face = { cls: "locked", big: "Waiting", small: "Your teacher will start soon" };
+  else if (state.phase === "clue") {
+    if (inQueue === 0) face = teammateBuzzed
+      ? { cls: "first", big: "Team's 1st!", small: "Your teammate answers" }
+      : { cls: "first", big: "You're 1st!", small: "Answer out loud" };
+    else if (inQueue > 0) face = { cls: "queued", big: `#${inQueue + 1} in line`, small: team ? "Your team is in line" : "Hang tight" };
     else if (locked) face = { cls: "locked", big: "Locked", small: "Out for this clue" };
     else face = { cls: "", big: "BUZZ IN", small: "Tap or press Space" };
   } else if (state.phase === "reveal") {
-    face = state.answeredBy === player.id
+    face = state.answeredBy === side
       ? { cls: "first", big: "Correct!", small: "Points added" }
       : { cls: "locked", big: "Answer shown", small: "Next clue soon" };
   }
@@ -147,11 +158,11 @@ export default function PlayPage() {
         <div>
           <div className="muted" style={{ fontSize: ".75rem", fontWeight: 600 }}>Game {showCode(state.code)}</div>
           <div className="muted" style={{ fontSize: ".75rem", fontWeight: 600 }}>You are</div>
-          <div style={{ fontWeight: 700 }}>{player.name}</div>
+          <div style={{ fontWeight: 700 }}>{player.name}{team && <span className="muted"> on {team.name}</span>}</div>
         </div>
         <div style={{ textAlign: "right" }}>
-          <div className="muted" style={{ fontSize: ".75rem", fontWeight: 600 }}>Score</div>
-          <div className="pts">{player.score}</div>
+          <div className="muted" style={{ fontSize: ".75rem", fontWeight: 600 }}>{team ? "Team score" : "Score"}</div>
+          <div className="pts">{team ? team.score : player.score}</div>
         </div>
       </div>
 
@@ -164,9 +175,15 @@ export default function PlayPage() {
       ) : (
         <div className="card" style={{ textAlign: "center" }}>
           <h2 style={{ marginBottom: 4 }}>You&apos;re in as {player.name}</h2>
-          <p className="muted" style={{ marginTop: 0 }}>That&apos;s your nickname for this game. Waiting for your teacher to pick a clue.</p>
+          <p className="muted" style={{ marginTop: 0 }}>
+            That&apos;s your nickname for this game.{" "}
+            {!state.started
+              ? "Waiting for your teacher to start. You'll be put on a team when the game begins."
+              : <>{team && <>You&apos;re on <b>{team.name}</b>. </>}Waiting for your teacher to pick a clue.</>}
+          </p>
           <div className="row" style={{ justifyContent: "center", gap: 8 }}>
-            {state.players.map((p) => <span key={p.id} className={`chip ${p.id === player.id ? "me" : ""}`}>{p.name}</span>)}
+            {state.players.filter((p) => !p.isLocal && (!team || p.teamId === team.id))
+              .map((p) => <span key={p.id} className={`chip ${p.id === player.id ? "me" : ""}`}>{p.name}</span>)}
           </div>
         </div>
       )}
