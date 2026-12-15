@@ -185,7 +185,8 @@ public static class ApiEndpoints
 
     private static object Session(LoginResult r) => new { token = r.Token, user = Me(r.User!) };
 
-    public static bool CanRead(Board b, AppUser? me) => b.IsShared || (me is not null && (b.OwnerSub == me.Sub || me.IsAdmin()));
+    // Boards belong to their teacher (sharing was removed 2026-12-15); the site admin can open any board for support.
+    public static bool CanRead(Board b, AppUser? me) => me is not null && (b.OwnerSub == me.Sub || me.IsAdmin());
     public static bool CanEdit(Board b, AppUser me) => b.OwnerSub == me.Sub || me.IsAdmin();
 
     private static BoardDto ToDto(Board b, AppUser? me) =>
@@ -195,7 +196,7 @@ public static class ApiEndpoints
     {
         b.Title = req.Title.Trim();
         b.Subject = req.Subject?.Trim();
-        b.IsShared = req.IsShared;
+        b.IsShared = false; // sharing removed
         b.SetContent(req.Content);
         b.UpdatedAt = DateTime.UtcNow;
     }

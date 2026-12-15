@@ -21,7 +21,6 @@ export default function EditBoardPage() {
   const router = useRouter();
   const [title, setTitle] = useState("");
   const [subject, setSubject] = useState("");
-  const [isShared, setIsShared] = useState(false);
   const [content, setContent] = useState<BoardContent | null>(isNew ? emptyBoard() : null);
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -30,7 +29,7 @@ export default function EditBoardPage() {
   useEffect(() => {
     if (isNew) return;
     api<Board>(`/boards/${id}`).then((b) => {
-      setTitle(b.title); setSubject(b.subject ?? ""); setIsShared(b.isShared); setContent(b.content);
+      setTitle(b.title); setSubject(b.subject ?? ""); setContent(b.content);
     }).catch((e) => setError(e.message));
   }, [id, isNew]);
 
@@ -46,7 +45,7 @@ export default function EditBoardPage() {
       categories: content!.categories.map((c) => ({ ...c, clues: c.clues.filter((cl) => cl.prompt.trim() || cl.answer.trim()) })),
     };
     try {
-      const body = { title, subject, isShared, content: cleaned };
+      const body = { title, subject, isShared: false, content: cleaned };
       const saved = isNew ? await api<Board>("/boards", { method: "POST", body }) : await api<Board>(`/boards/${id}`, { method: "PUT", body });
       router.push("/");
     } catch (e) {
@@ -109,10 +108,6 @@ export default function EditBoardPage() {
           <div style={{ flex: 2, minWidth: 240 }}><label>Title</label><input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Unit 4 Review" /></div>
           <div style={{ flex: 1, minWidth: 160 }}><label>Subject</label><input value={subject} onChange={(e) => setSubject(e.target.value)} placeholder="Science" /></div>
         </div>
-        <label style={{ display: "flex", gap: 8, alignItems: "center", fontWeight: 600 }}>
-          <input type="checkbox" checked={isShared} onChange={(e) => setIsShared(e.target.checked)} style={{ width: "auto" }} />
-          Share with the other teachers on this site
-        </label>
       </div>
 
       <details className="card">

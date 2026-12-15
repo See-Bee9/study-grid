@@ -70,7 +70,7 @@ Deployed like family-dashboard: systemd services behind the droplet's nginx, no 
 
 The API serves a [Model Context Protocol](https://modelcontextprotocol.io) server at `/mcp` (Streamable HTTP, stateless). Its 23 tools act as the signed-in teacher:
 
-- **Boards:** `list_boards`, `get_board`, `create_board`, `update_board`, `add_category`, `edit_category`, `edit_clue`, `remove_category`, `delete_board`, `import_questions` (CSV or tab-separated rows: Category, Question, Answer[, Points])
+- **Boards:** `list_boards`, `export_board`, `get_board`, `create_board`, `update_board`, `add_category`, `edit_category`, `edit_clue`, `remove_category`, `delete_board`, `import_questions` (CSV or tab-separated rows: Category, Question, Answer[, Points])
 - **Live games:** `start_game` (returns the student code and a host-screen link), `list_games`, `get_game`, `begin_play`, `remove_player`, `open_clue`, `judge_response`, `reveal_answer`, `back_to_board`, `adjust_score`, `end_game`. Changes reach the host screen and students' laptops instantly over SignalR.
 - `whoami`
 

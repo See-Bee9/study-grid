@@ -60,7 +60,6 @@ export default function Dashboard({ signedIn }: { signedIn: boolean }) {
             <div>
               <div className="row" style={{ gap: 8, alignItems: "baseline", flexWrap: "nowrap", marginBottom: 4 }}>
                 <h3 style={{ margin: 0 }}>{b.title}</h3>
-                {isTeacher && !b.isShared && <span className="pill">Private</span>}
               </div>
               <div className="row" style={{ gap: 6 }}>
                 {b.subject && <span className="pill">{b.subject}</span>}

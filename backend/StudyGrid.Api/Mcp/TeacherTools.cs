@@ -36,18 +36,18 @@ public class TeacherTools(AppDb db, RoomManager rooms, GameBroadcaster game, IHt
 
     // ---------- Boards ----------
 
-    [McpServerTool(Name = "list_boards", ReadOnly = true, Title = "List boards"), Description("Lists your boards and the boards other teachers shared.")]
+    [McpServerTool(Name = "list_boards", ReadOnly = true, Title = "List boards"), Description("Lists your boards.")]
     public async Task<object> ListBoards()
     {
         var me = Me;
-        var list = await db.Boards.Where(b => b.IsShared || b.OwnerSub == me.Sub || me.Role == Role.Admin)
+        var list = await db.Boards.Where(b => b.OwnerSub == me.Sub)
             .OrderByDescending(b => b.UpdatedAt).ToListAsync();
         return list.Select(b =>
         {
             var c = b.GetContent();
             return new
             {
-                boardId = b.Id, title = b.Title, subject = b.Subject, owner = b.OwnerName, shared = b.IsShared,
+                boardId = b.Id, title = b.Title, subject = b.Subject, owner = b.OwnerName,
                 mine = b.OwnerSub == me.Sub, categories = c.Categories.Count, clues = c.Categories.Sum(x => x.Clues.Count), updatedAt = b.UpdatedAt,
             };
         });
@@ -60,17 +60,37 @@ public class TeacherTools(AppDb db, RoomManager rooms, GameBroadcaster game, IHt
         return BoardView(b);
     }
 
-    [McpServerTool(Name = "create_board", Title = "Create board"), Description("Creates a new board with 1 to 8 categories of 1 to 10 clues each. When building from a study guide or notes, use only the questions and answers in that material: never invent or add outside questions to fill the grid.")]
+    [McpServerTool(Name = "export_board", ReadOnly = true, Title = "Export board"),
+     Description("Exports a board as portable JSON for sharing with another teacher (boards aren't shared on the site). " +
+                 "The title, subject and categories fields can be passed as-is to create_board on the other teacher's account, " +
+                 "or the whole object saved as a .json file and loaded with the board editor's JSON import.")]
+    public async Task<object> ExportBoard([Description("The board's id from list_boards.")] int boardId)
+    {
+        var b = await ReadableBoard(boardId);
+        return new
+        {
+            format = "study-grid-board",
+            version = 1,
+            title = b.Title,
+            subject = b.Subject,
+            categories = b.GetContent().Categories.Select(c => new
+            {
+                name = c.Name,
+                clues = c.Clues.Select(cl => new { points = cl.Points, prompt = cl.Prompt, answer = cl.Answer }),
+            }),
+        };
+    }
+
+    [McpServerTool(Name = "create_board", Title = "Create board"), Description("Creates a new board with 1 to 8 categories of 1 to 10 clues each. To copy a board another teacher exported, pass its title, subject and categories unchanged. When building from a study guide or notes, use only the questions and answers in that material: never invent or add outside questions to fill the grid.")]
     public async Task<object> CreateBoard(
         [Description("Board title, e.g. \"Chapter 4: The Solar System\".")] string title,
         [Description("Categories with their clues.")] List<CategoryInput> categories,
-        [Description("Subject, e.g. \"Science\". Optional.")] string? subject = null,
-        [Description("Share with every teacher on the site. Default false.")] bool shared = false)
+        [Description("Subject, e.g. \"Science\". Optional.")] string? subject = null)
     {
         var me = Me;
         var content = ToContent(categories);
-        Check(new SaveBoardRequest(title ?? "", subject, shared, content));
-        var b = new Board { Title = title!.Trim(), Subject = Blank(subject), IsShared = shared, OwnerSub = me.Sub, OwnerName = me.DisplayName };
+        Check(new SaveBoardRequest(title ?? "", subject, false, content));
+        var b = new Board { Title = title!.Trim(), Subject = Blank(subject), IsShared = false, OwnerSub = me.Sub, OwnerName = me.DisplayName };
         b.SetContent(content);
         db.Boards.Add(b);
         await db.SaveChangesAsync();
@@ -83,12 +103,11 @@ public class TeacherTools(AppDb db, RoomManager rooms, GameBroadcaster game, IHt
         int boardId,
         [Description("New title. Leave out to keep.")] string? title = null,
         [Description("New subject. Leave out to keep; empty string to clear.")] string? subject = null,
-        [Description("Share with every teacher. Leave out to keep.")] bool? shared = null,
         [Description("Replaces every category and clue. Leave out to keep the current ones.")] List<CategoryInput>? categories = null)
     {
         var b = await EditableBoard(boardId);
         var content = categories is null ? b.GetContent() : ToContent(categories);
-        var req = new SaveBoardRequest(title ?? b.Title, subject is null ? b.Subject : Blank(subject), shared ?? b.IsShared, content);
+        var req = new SaveBoardRequest(title ?? b.Title, subject is null ? b.Subject : Blank(subject), false, content);
         await Save(b, req);
         return BoardView(b);
     }
@@ -371,7 +390,7 @@ public class TeacherTools(AppDb db, RoomManager rooms, GameBroadcaster game, IHt
         Check(req);
         b.Title = req.Title.Trim();
         b.Subject = req.Subject;
-        b.IsShared = req.IsShared;
+        b.IsShared = false; // sharing removed
         b.SetContent(req.Content);
         b.UpdatedAt = DateTime.UtcNow;
         await db.SaveChangesAsync();
@@ -408,7 +427,6 @@ public class TeacherTools(AppDb db, RoomManager rooms, GameBroadcaster game, IHt
         title = b.Title,
         subject = b.Subject,
         owner = b.OwnerName,
-        shared = b.IsShared,
         categories = b.GetContent().Categories.Select((c, ci) => new
         {
             number = ci + 1,
