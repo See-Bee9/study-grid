@@ -103,6 +103,17 @@ h3 { font-size: 1.05rem; font-weight: 700; }
 .standing .dot { width: 10px; height: 10px; border-radius: 50%; }
 .standing .nm { font-weight: 700; flex: 1; }
 .standing .sc { font-weight: 800; color: var(--blue); font-variant-numeric: tabular-nums; }
+.game-stage { height: clamp(500px, 64vh, 680px); display: flex; flex-direction: column; }
+.game-stage > * { flex: 1; min-height: 0; }
+.game-stage .board-wrap { display: flex; }
+.game-stage .board { flex: 1; grid-template-rows: auto; grid-auto-rows: minmax(0, 1fr); }
+.game-stage .board .tile { min-height: 0; }
+.game-stage .waiting-room { overflow: auto; justify-content: center; }
+.clue-view.fixed { min-height: 0; padding: 24px 28px; gap: 12px; justify-content: space-between; }
+.clue-view .clue-main { flex: 1; min-height: 0; overflow: auto; display: flex; flex-direction: column; justify-content: center; gap: 14px; }
+.clue-view .buzz-slot { height: 132px; flex: none; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; }
+.clue-view .buzz-line { font-size: 1.3rem; font-weight: 800; }
+.clue-view .host-note.next { max-width: 90%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .waiting-room { background: var(--blue-deep); color: #fff; border-radius: 16px; padding: 40px 24px; display: flex; flex-direction: column; align-items: center; gap: 16px; text-align: center; }
 .waiting-room .count { font-size: 2.2rem; font-weight: 800; }
 .waiting-room p { color: #bfdbfe; margin: 0; max-width: 560px; }

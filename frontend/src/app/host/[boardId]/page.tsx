@@ -116,6 +116,8 @@ export default function HostPage() {
         <button className="btn small ghost" style={{ marginLeft: "auto" }} onClick={() => { if (confirm("End the game for everyone?")) call("EndGame"); }}>End game</button>
       </div>
 
+      {/* One fixed-size box for the waiting room, the board and the clue, so the page never jumps during play. */}
+      <div className="game-stage">
       {!state.started ? (
         <div className="waiting-room">
           <div className="eyebrow" style={{ color: "var(--gold)" }}>Waiting room</div>
@@ -134,30 +136,42 @@ export default function HostPage() {
       ) : state.phase === "board" || !state.current ? (
         <BoardGrid categories={state.categories} onPick={(cat, clue) => call("OpenClue", cat, clue)} />
       ) : (
-        <div className="clue-view">
-          <div className="meta">{state.current.category} · {state.current.points}</div>
-          <div className="prompt">{state.current.prompt}</div>
-          {state.phase === "reveal" && <div className="answer">{state.current.answer}</div>}
-          {state.phase === "clue" && <div className="host-note">Answer (only you see this): <b>{state.current.answer}</b></div>}
-          {state.phase === "reveal" && state.answeredBy && <div style={{ fontWeight: 800 }}>{byId[state.answeredBy]?.name} got it!</div>}
-          {state.phase === "clue" && state.buzzQueue.length > 0 && (
-            <div className="stack" style={{ alignItems: "center" }}>
-              <div style={{ fontSize: "1.3rem", fontWeight: 800 }}><span style={{ color: "var(--gold)" }}>{sideLabel(state.buzzQueue[0])}</span> buzzed in first</div>
-              <div className="row">
-                <button className="btn good" onClick={() => call("Judge", state.buzzQueue[0], true)}>Correct</button>
-                <button className="btn bad" onClick={() => call("Judge", state.buzzQueue[0], false)}>Incorrect</button>
-              </div>
-              {state.buzzQueue.length > 1 && <div className="host-note">Next: {state.buzzQueue.slice(1).map(sideLabel).join(", ")}</div>}
-            </div>
-          )}
+        <div className="clue-view fixed">
+          <div className="clue-main">
+            <div className="meta">{state.current.category} · {state.current.points}</div>
+            <div className="prompt">{state.current.prompt}</div>
+            {state.phase === "reveal"
+              ? <div className="answer">{state.current.answer}</div>
+              : <div className="host-note">Answer (only you see this): <b>{state.current.answer}</b></div>}
+          </div>
+          {/* Buzz area: always the same height, whether nobody, one or many have buzzed. */}
+          <div className="buzz-slot">
+            {state.phase === "reveal" ? (
+              state.answeredBy
+                ? <div className="buzz-line">{byId[state.answeredBy]?.name} got it!</div>
+                : <div className="host-note">Answer shown</div>
+            ) : state.buzzQueue.length > 0 ? (
+              <>
+                <div className="buzz-line"><span style={{ color: "var(--gold)" }}>{sideLabel(state.buzzQueue[0])}</span> buzzed in first</div>
+                <div className="row" style={{ justifyContent: "center" }}>
+                  <button className="btn good" onClick={() => call("Judge", state.buzzQueue[0], true)}>Correct</button>
+                  <button className="btn bad" onClick={() => call("Judge", state.buzzQueue[0], false)}>Incorrect</button>
+                </div>
+                <div className="host-note next">{state.buzzQueue.length > 1 ? <>Next: {state.buzzQueue.slice(1).map(sideLabel).join(", ")}</> : "\u00a0"}</div>
+              </>
+            ) : (
+              <div className="host-note">Waiting for someone to buzz in…</div>
+            )}
+          </div>
           <div className="row" style={{ justifyContent: "center" }}>
-            {state.phase === "clue" && <button className="btn ghost" onClick={() => call("Reveal")}>Reveal answer</button>}
+            <button className="btn ghost" style={{ visibility: state.phase === "clue" ? "visible" : "hidden" }} onClick={() => call("Reveal")}>Reveal answer</button>
             {state.answeredBy
               ? <button key="done" className="btn good shake" onClick={() => call("BackToBoard")}>Back to board</button>
               : <button className="btn secondary" onClick={() => call("BackToBoard")}>Back to board</button>}
           </div>
         </div>
       )}
+      </div>
 
       {state.started && <div className="card" style={{ padding: 20 }}>
         <div className="section-head">
