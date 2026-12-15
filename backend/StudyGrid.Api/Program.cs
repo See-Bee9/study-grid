@@ -58,6 +58,7 @@ builder.Services.AddAuthorization();
 
 builder.Services.AddScoped<Accounts>();
 builder.Services.AddSingleton<RoomManager>();
+builder.Services.AddSingleton<CodeGuard>();
 builder.Services.AddSingleton<GameBroadcaster>();
 builder.Services.AddHostedService<RoomCleanup>();
 builder.Services.AddSignalR();

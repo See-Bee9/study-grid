@@ -29,7 +29,7 @@ const build = (token) => new signalR.HubConnectionBuilder().withUrl(hubUrl, toke
     });
     c.onclose((e) => e && errors.push("closed: " + e.message));
     const t = Date.now();
-    try { await c.start(); const r = await c.invoke("JoinRoom", code, name, null); s.id = r.playerId; joinMs.push(Date.now() - t); students.push(s); }
+    try { await c.start(); const r = await c.invoke("JoinRoom", code, null); s.id = r.playerId; joinMs.push(Date.now() - t); students.push(s); }
     catch (e) { errors.push(name + ": " + e.message); }
   }));
   console.log(`${students.length}/${N} students joined`);

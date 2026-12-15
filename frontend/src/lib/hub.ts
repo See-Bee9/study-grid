@@ -35,6 +35,5 @@ export type RoomState = {
   buzzQueue: string[];
   lockedOut: string[];
   answeredBy: string | null;
-  roster: string[] | null;
   remaining: number;
 };

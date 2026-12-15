@@ -58,6 +58,9 @@ install_services() {
 
 install_nginx_site() {
     local site=/etc/nginx/sites-available/study-grid
+    # The site's own logs, apart from the other site on this droplet, with their own 14-day limit.
+    install -d -o root -g adm -m 750 /var/log/study-grid
+    install -m 644 "$HERE/logrotate-study-grid" /etc/logrotate.d/study-grid
     if [ -f "/etc/letsencrypt/live/$DOMAIN/fullchain.pem" ]; then
         install -m 644 "$HERE/nginx-jmsgameguides-https.conf" "$site"
     else

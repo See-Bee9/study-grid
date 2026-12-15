@@ -6,13 +6,11 @@ using StudyGrid.Api.Data;
 namespace StudyGrid.Api.Game;
 
 /// <summary>
-/// Live classroom games. Teachers (signed in) host; students join with the room code and a name,
-/// picked from the teacher's class list when there is one. Students have no accounts.
+/// Live classroom games. Teachers (signed in) host; students join with the room code alone and are
+/// handed a random nickname. Students have no accounts and never give a name.
 /// </summary>
-public class GameHub(RoomManager rooms, Accounts accounts, AppDb db, GameBroadcaster game) : Hub
+public class GameHub(RoomManager rooms, Accounts accounts, AppDb db, GameBroadcaster game, CodeGuard guard) : Hub
 {
-    private const int MaxPlayers = Room.MaxPlayers;
-
     // ---------- Host ----------
 
     public async Task<object> CreateRoom(int boardId)
@@ -42,10 +40,7 @@ public class GameHub(RoomManager rooms, Accounts accounts, AppDb db, GameBroadca
         await Broadcast(room);
     }
 
-    public Task AddTeam(string code, string name) => HostAction(code, room => room.AddTeam(name));
-
-    /// <summary>Sets the class list students pick their names from. An empty list lets students type a name.</summary>
-    public Task SetRoster(string code, string[] names) => HostAction(code, room => room.SetRoster(names));
+    public Task AddTeam(string code) => HostAction(code, room => room.AddTeam());
 
     public Task RemovePlayer(string code, string playerId) => HostAction(code, room => room.RemovePlayer(playerId));
 
@@ -74,39 +69,26 @@ public class GameHub(RoomManager rooms, Accounts accounts, AppDb db, GameBroadca
 
     // ---------- Players (no sign-in needed) ----------
 
-    /// <summary>Board name and the class list (with names already taken), shown before a student joins.</summary>
+    /// <summary>The board name, shown before a student joins.</summary>
     public object PeekRoom(string code)
     {
-        var room = rooms.Get(code) ?? throw new HubException("No game with that code. Check with your teacher.");
+        var room = FindRoomByCode(code);
         lock (room.Sync) return room.Lobby();
     }
 
     /// <summary>
-    /// Joins with a name, or rejoins after a refresh with the key the browser kept from its first join.
+    /// Joins under a nickname the site picks, or rejoins after a refresh with the key the browser kept
+    /// from its first join.
     /// </summary>
-    public async Task<object> JoinRoom(string code, string? name, string? key)
+    public async Task<object> JoinRoom(string code, string? key)
     {
-        var room = rooms.Get(code) ?? throw new HubException("No game with that code. Check with your teacher.");
+        // A browser that is already in the game gets back in even while its address is being slowed down.
+        var room = FindRejoin(code, key) ?? FindRoomByCode(code);
         Player? p;
         lock (room.Sync)
         {
             p = string.IsNullOrEmpty(key) ? null : room.Players.FirstOrDefault(x => x.Key == key);
-            if (p is null)
-            {
-                var wanted = CleanPlayerName(name);
-                if (room.Roster is { } roster)
-                {
-                    wanted = roster.FirstOrDefault(n => n.Equals(wanted, StringComparison.OrdinalIgnoreCase))
-                        ?? throw new HubException("Pick your name from the class list.");
-                }
-                if (room.Players.Any(x => x.Name.Equals(wanted, StringComparison.OrdinalIgnoreCase)))
-                    throw new HubException(room.Roster is null
-                        ? "Someone already has that name. Add your last initial."
-                        : "That name is already taken. If it's you, ask your teacher to remove it so you can rejoin.");
-                if (room.Players.Count >= MaxPlayers) throw new HubException("This game is full.");
-                p = new Player { Id = NewId(), Key = NewKey(), Name = wanted };
-                room.Players.Add(p);
-            }
+            p ??= room.AddPlayer(NewKey());
             p.ConnectionId = Context.ConnectionId;
             room.LastActivity = DateTime.UtcNow;
         }
@@ -155,15 +137,27 @@ public class GameHub(RoomManager rooms, Accounts accounts, AppDb db, GameBroadca
         return me;
     }
 
-    /// <summary>Letters, spaces and simple punctuation only, 1 to 24 characters.</summary>
-    private static string CleanPlayerName(string? name)
+    private Room? FindRejoin(string code, string? key)
     {
-        name = string.Join(' ', (name ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries));
-        if (name.Length == 0) throw new HubException("Enter your name.");
-        if (name.Length > 24) throw new HubException("Use a shorter name (24 letters at most).");
-        if (!name.All(c => char.IsLetter(c) || c is ' ' or '.' or '-' or '\''))
-            throw new HubException("Use letters only in your name.");
-        return name;
+        if (string.IsNullOrEmpty(key) || rooms.Get(code) is not { } room) return null;
+        lock (room.Sync) return room.Players.Any(x => x.Key == key) ? room : null;
+    }
+
+    /// <summary>
+    /// Looks a game up by the code a student typed. Wrong codes are counted so a script can't hunt for
+    /// live games: a connection is dropped after a few misses, and an address that keeps missing waits.
+    /// </summary>
+    private Room FindRoomByCode(string code)
+    {
+        var address = Context.GetHttpContext()?.Connection.RemoteIpAddress?.ToString() ?? "unknown";
+        if (guard.IsBlocked(address)) throw new HubException("Too many wrong codes. Wait a few minutes, then try again.");
+        if (rooms.Get(code) is { } room) return room;
+
+        guard.RecordMiss(address);
+        var misses = Context.Items.TryGetValue("misses", out var m) ? (int)m! + 1 : 1;
+        Context.Items["misses"] = misses;
+        if (misses >= CodeGuard.MaxMissesPerConnection) Context.Abort();
+        throw new HubException("No game with that code. Check with your teacher.");
     }
 
     private static string NewKey() => Convert.ToHexString(RandomNumberGenerator.GetBytes(16));
@@ -181,7 +175,5 @@ public class GameHub(RoomManager rooms, Accounts accounts, AppDb db, GameBroadca
     }
 
     private Task Broadcast(Room room) => game.BroadcastAsync(room);
-
-    private static string NewId() => Room.NewId();
 
 }

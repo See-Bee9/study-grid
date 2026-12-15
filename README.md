@@ -3,7 +3,7 @@
 A classroom review game: a grid of categories and point values where players pick a square, see a clue, and give the answer. Built for [jmsgameguides.net](https://jmsgameguides.net).
 
 - **Solo study:** students work through a board on their own, type answers (checked leniently, and they can override), and get a "review what you missed" list at the end.
-- **Class game:** the teacher hosts a board from their laptop. Students join on their own laptops with a short game code, pick their name from the teacher's class list (or type one), see each clue on their screen, and buzz in. The teacher marks answers correct or incorrect. Teams without devices can be added and scored by hand.
+- **Class game:** the teacher hosts a board from their laptop. Students join on their own laptops with a short game code, are given a random nickname (nobody types a name), see each clue on their screen, and buzz in. The teacher marks answers correct or incorrect. Teams without devices can be added and scored by hand.
 - **No student accounts:** students never sign in and the site stores nothing about them. Teachers have accounts created from **invite links**: the site admin makes a link on the admin page, emails it to the teacher by hand, and the teacher picks a username and password. Links work once and expire after 7 days. Forgotten passwords get a reset link the same way. No email service or outside login provider is involved.
 - **AI assistants (MCP):** teachers can connect Claude (or any MCP client) to build boards from their notes, import questions, and run a live game. See [Connect an AI assistant](#connect-an-ai-assistant-mcp).
 - **Board editor:** build boards by hand or paste four columns (`Category | Points | Clue | Answer`) straight from a spreadsheet.

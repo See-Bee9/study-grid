@@ -5,7 +5,7 @@ import { useEffect, useRef, useState } from "react";
 import type { HubConnection } from "@microsoft/signalr";
 import { createHub, hubErrorMessage, type RoomState } from "@/lib/hub";
 
-type Lobby = { code: string; boardTitle: string; roster: { name: string; taken: boolean }[] | null };
+type Lobby = { code: string; boardTitle: string };
 type Joined = { playerId: string; key: string; name: string };
 
 export default function PlayPage() {
@@ -17,7 +17,6 @@ export default function PlayPage() {
   const [error, setError] = useState<string | null>(null);
   const [fatal, setFatal] = useState<string | null>(null);
   const [ended, setEnded] = useState(false);
-  const [name, setName] = useState("");
   const storageKey = `sg-player-${code.toUpperCase()}`;
 
   useEffect(() => {
@@ -32,11 +31,11 @@ export default function PlayPage() {
       const key = localStorage.getItem(storageKey);
       if (!key) return false;
       try {
-        const res = await conn.invoke<Joined>("JoinRoom", code, null, key);
+        const res = await conn.invoke<Joined>("JoinRoom", code, key);
         if (!cancelled) setPlayerId(res.playerId);
         return true;
       } catch {
-        localStorage.removeItem(storageKey); // the teacher removed this player; pick a name again
+        localStorage.removeItem(storageKey); // the teacher removed this player; join again
         return false;
       }
     };
@@ -56,15 +55,14 @@ export default function PlayPage() {
     return () => { cancelled = true; clearTimeout(timer); conn.stop(); };
   }, [code, storageKey]);
 
-  async function join(chosen: string) {
+  async function join() {
     setError(null);
     try {
-      const res = await hub.current!.invoke<Joined>("JoinRoom", code, chosen, null);
+      const res = await hub.current!.invoke<Joined>("JoinRoom", code, null);
       localStorage.setItem(storageKey, res.key);
       setPlayerId(res.playerId);
     } catch (e) {
       setError(hubErrorMessage(e));
-      hub.current?.invoke<Lobby>("PeekRoom", code).then(setLobby).catch(() => {});
     }
   }
 
@@ -95,25 +93,8 @@ export default function PlayPage() {
       <div className="card narrow">
         <div className="eyebrow">Game {lobby.code}</div>
         <h2 style={{ marginTop: 6 }}>{lobby.boardTitle}</h2>
-        {lobby.roster ? (
-          <>
-            <p className="muted">Tap your name.</p>
-            <div className="row" style={{ gap: 8 }}>
-              {lobby.roster.map((r) => (
-                <button key={r.name} className="btn secondary" disabled={r.taken} onClick={() => join(r.name)}>{r.name}</button>
-              ))}
-            </div>
-            <p className="muted" style={{ fontSize: ".85rem", marginBottom: 0 }}>Name greyed out but it&apos;s you? Ask your teacher to remove it, then pick it again.</p>
-          </>
-        ) : (
-          <form className="stack" onSubmit={(e) => { e.preventDefault(); if (name.trim()) join(name); }}>
-            <div>
-              <label htmlFor="name">Your name (first name and last initial)</label>
-              <input id="name" value={name} onChange={(e) => setName(e.target.value)} placeholder="Sam R." maxLength={24} autoFocus autoComplete="off" />
-            </div>
-            <button className="btn block" disabled={!name.trim()}>Join game</button>
-          </form>
-        )}
+        <p className="muted">You&apos;ll get a nickname for this game. No name needed.</p>
+        <button className="btn block" autoFocus onClick={join}>Join game</button>
         {error && <p className="error" style={{ marginBottom: 0 }}>{error}</p>}
       </div>
     );
@@ -135,7 +116,7 @@ export default function PlayPage() {
       return (
         <div className="card narrow">
           <p>Your teacher removed you from this game.</p>
-          <button className="btn" onClick={() => { localStorage.removeItem(storageKey); window.location.reload(); }}>Pick a name again</button>
+          <button className="btn" onClick={() => { localStorage.removeItem(storageKey); window.location.reload(); }}>Join again</button>
         </div>
       );
     }
@@ -164,6 +145,7 @@ export default function PlayPage() {
       <div className="card player-bar">
         <div>
           <div className="muted" style={{ fontSize: ".75rem", fontWeight: 600 }}>Game {state.code}</div>
+          <div className="muted" style={{ fontSize: ".75rem", fontWeight: 600 }}>You are</div>
           <div style={{ fontWeight: 700 }}>{player.name}</div>
         </div>
         <div style={{ textAlign: "right" }}>
@@ -180,8 +162,8 @@ export default function PlayPage() {
         </div>
       ) : (
         <div className="card" style={{ textAlign: "center" }}>
-          <h2 style={{ marginBottom: 4 }}>You&apos;re in, {player.name.split(" ")[0]}</h2>
-          <p className="muted" style={{ marginTop: 0 }}>Waiting for your teacher to pick a clue.</p>
+          <h2 style={{ marginBottom: 4 }}>You&apos;re in as {player.name}</h2>
+          <p className="muted" style={{ marginTop: 0 }}>That&apos;s your nickname for this game. Waiting for your teacher to pick a clue.</p>
           <div className="row" style={{ justifyContent: "center", gap: 8 }}>
             {state.players.map((p) => <span key={p.id} className={`chip ${p.id === player.id ? "me" : ""}`}>{p.name}</span>)}
           </div>

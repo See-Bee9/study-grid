@@ -12,9 +12,6 @@ export default function HostPage() {
   const hub = useRef<HubConnection | null>(null);
   const [state, setState] = useState<RoomState | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [teamName, setTeamName] = useState("");
-  const [rosterText, setRosterText] = useState("");
-  const [rosterOpen, setRosterOpen] = useState(false);
   const [ended, setEnded] = useState(false);
 
   useEffect(() => {
@@ -75,10 +72,7 @@ export default function HostPage() {
           <span className="room-code">{state.code}</span>
         </div>
         <div className="row">
-          <form className="row" onSubmit={(e) => { e.preventDefault(); if (teamName.trim()) { call("AddTeam", teamName); setTeamName(""); } }}>
-            <input value={teamName} onChange={(e) => setTeamName(e.target.value)} placeholder="Add a team (no device)" style={{ width: 210 }} />
-            <button className="btn small secondary">Add</button>
-          </form>
+          <button className="btn small secondary" title="A team with no device of its own. You score it by hand." onClick={() => call("AddTeam")}>Add a team</button>
           <button className="btn small ghost" onClick={() => { if (confirm("End the game for everyone?")) call("EndGame"); }}>End game</button>
         </div>
       </div>
@@ -109,41 +103,13 @@ export default function HostPage() {
         </div>
       )}
 
-      <div className="card stack" style={{ gap: 10 }}>
-        <div className="row" style={{ justifyContent: "space-between" }}>
-          <div>
-            <h3 style={{ margin: 0 }}>Class list</h3>
-            <span className="muted" style={{ fontSize: ".9rem" }}>
-              {state.roster ? `${state.roster.length} names. Students tap their name to join.` : "None yet. Students type their own names. Paste your class list so they pick from it instead."}
-            </span>
-          </div>
-          <button className="btn small ghost" onClick={() => { setRosterText((state.roster ?? []).join("\n")); setRosterOpen((o) => !o); }}>
-            {rosterOpen ? "Close" : state.roster ? "Edit list" : "Add class list"}
-          </button>
-        </div>
-        {rosterOpen && (
-          <form className="stack" onSubmit={(e) => {
-            e.preventDefault();
-            const names = rosterText.split(/[\n,]/).map((n) => n.trim()).filter(Boolean);
-            call("SetRoster", names);
-            setRosterOpen(false);
-          }}>
-            <textarea rows={6} value={rosterText} onChange={(e) => setRosterText(e.target.value)} placeholder={"One name per line, e.g.\nSam R.\nJordan T."} />
-            <div className="row">
-              <button className="btn small">Save list</button>
-              <span className="muted" style={{ fontSize: ".85rem" }}>First name and last initial is plenty. Clear the box to let students type names.</span>
-            </div>
-          </form>
-        )}
-      </div>
-
       <div className="stack" style={{ gap: 8 }}>
         <h3 style={{ margin: 0 }}>Players &amp; teams ({state.players.length})</h3>
-        {state.players.length === 0 && <p className="muted" style={{ margin: 0 }}>Waiting for players. You can also add teams without devices and award points by hand.</p>}
+        {state.players.length === 0 && <p className="muted" style={{ margin: 0 }}>Waiting for players. Each student gets a random nickname when they join; nobody types a name. You can also add teams without devices and award points by hand.</p>}
         <div className="scoreboard">
           {ranked.map((p) => (
             <div key={p.id} className={`score ${state.buzzQueue[0] === p.id ? "buzzed" : ""} ${p.connected ? "" : "offline"}`}>
-              <div className="name">{p.name}{p.isLocal ? " (team)" : ""}</div>
+              <div className="name">{p.name}</div>
               <div className="pts">{p.score}</div>
               <div className="row" style={{ gap: 4 }}>
                 {state.phase === "clue" && state.current && !state.lockedOut.includes(p.id) && (

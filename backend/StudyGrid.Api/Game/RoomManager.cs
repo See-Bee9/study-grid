@@ -26,7 +26,7 @@ public class RoomManager
 }
 
 /// <summary>Drops rooms idle for more than 6 hours.</summary>
-public class RoomCleanup(RoomManager rooms) : BackgroundService
+public class RoomCleanup(RoomManager rooms, CodeGuard guard) : BackgroundService
 {
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
@@ -35,6 +35,7 @@ public class RoomCleanup(RoomManager rooms) : BackgroundService
             await Task.Delay(TimeSpan.FromMinutes(10), stoppingToken);
             foreach (var r in rooms.All.Where(r => DateTime.UtcNow - r.LastActivity > TimeSpan.FromHours(6)).ToList())
                 rooms.Remove(r.Code);
+            guard.Prune();
         }
     }
 }

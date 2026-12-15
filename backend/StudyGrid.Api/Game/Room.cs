@@ -10,7 +10,8 @@ public class Player
     public required string Id { get; init; }
     /// <summary>Secret the player's browser keeps so it can rejoin after a refresh. Null for host-added teams.</summary>
     public string? Key { get; init; }
-    public required string Name { get; set; }
+    /// <summary>A nickname the site assigned ("Swift Otter", "Team 2"). Never typed by anyone.</summary>
+    public required string Name { get; init; }
     public int Score { get; set; }
     /// <summary>Teams added by the host that have no device of their own.</summary>
     public bool IsLocal { get; init; }
@@ -25,8 +26,6 @@ public class Room
     public required string BoardTitle { get; init; }
     public required BoardContent Board { get; init; }
     public List<Player> Players { get; } = [];
-    /// <summary>The class list the teacher pasted in. When set, students pick their name from it.</summary>
-    public List<string>? Roster { get; set; }
     public HashSet<string> UsedClues { get; } = [];
     public Phase Phase { get; set; } = Phase.Board;
     public int? CurCat { get; set; }
@@ -45,24 +44,24 @@ public class Room
 
     // ---------- Host actions (call inside lock (Sync)); shared by the host page and the MCP tools ----------
 
-    public Player AddTeam(string name)
+    /// <summary>Adds a team with no device of its own, named "Team 1", "Team 2" and so on.</summary>
+    public Player AddTeam()
     {
-        name = (name ?? "").Trim();
-        if (name.Length == 0) throw new HubException("Please enter a name.");
-        if (name.Length > 24) name = name[..24];
         if (Players.Count >= MaxPlayers) throw new HubException("Room is full.");
-        var p = new Player { Id = NewId(), Name = name, IsLocal = true };
+        var n = 1;
+        while (Players.Any(x => x.Name == $"Team {n}")) n++;
+        var p = new Player { Id = NewId(), Name = $"Team {n}", IsLocal = true };
         Players.Add(p);
         return p;
     }
 
-    /// <summary>Sets the class list students pick their names from. An empty list lets students type a name.</summary>
-    public void SetRoster(IEnumerable<string>? names)
+    /// <summary>Adds a student's device under a nickname the site picks. The key lets that browser rejoin.</summary>
+    public Player AddPlayer(string key)
     {
-        var list = (names ?? []).Select(n => (n ?? "").Trim()).Where(n => n.Length > 0)
-            .Select(n => n.Length > 24 ? n[..24] : n)
-            .DistinctBy(n => n.ToLowerInvariant()).Take(MaxPlayers).ToList();
-        Roster = list.Count > 0 ? list : null;
+        if (Players.Count >= MaxPlayers) throw new HubException("This game is full.");
+        var p = new Player { Id = NewId(), Key = key, Name = Nicknames.Pick(n => Players.Any(x => x.Name == n)) };
+        Players.Add(p);
+        return p;
     }
 
     public void RemovePlayer(string playerId)
@@ -124,13 +123,8 @@ public class Room
 
     public static string NewId() => Guid.NewGuid().ToString("N")[..12];
 
-    /// <summary>What a student sees before joining: the board name and which class-list names are still free.</summary>
-    public object Lobby() => new
-    {
-        code = Code,
-        boardTitle = BoardTitle,
-        roster = Roster?.Select(n => new { name = n, taken = Players.Any(p => p.Name.Equals(n, StringComparison.OrdinalIgnoreCase)) }),
-    };
+    /// <summary>What a student sees before joining: just the board name.</summary>
+    public object Lobby() => new { code = Code, boardTitle = BoardTitle };
 
     public object ToView(bool forHost)
     {
@@ -155,7 +149,6 @@ public class Room
                 prompt = current.Prompt,
                 answer = forHost || Phase == Phase.Reveal ? current.Answer : null,
             },
-            roster = forHost ? Roster : null,
             buzzQueue = BuzzQueue,
             lockedOut = LockedOut,
             answeredBy = AnsweredBy,

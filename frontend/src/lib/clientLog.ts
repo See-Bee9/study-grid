@@ -11,11 +11,26 @@ let installed = false;
 const MAX_PER_MINUTE = 30;
 let lastMessage = "";
 
+/** Browser name and major version only ("Chrome 131"): enough to chase a bug, not enough to tell devices apart. */
+function browserFamily() {
+  const ua = navigator.userAgent;
+  for (const name of ["Edg", "Firefox", "Chrome", "Version"]) {
+    const m = ua.match(new RegExp(`${name}/(\\d+)`));
+    if (m) return `${name === "Edg" ? "Edge" : name === "Version" ? "Safari" : name} ${m[1]}`;
+  }
+  return "other";
+}
+
+/** The page the error happened on, without the query string and without the game code. */
+function pagePath() {
+  return location.pathname.replace(/^\/play\/[^/]+/, "/play/[code]");
+}
+
 function flush() {
   timer = null;
   if (queue.length === 0) return;
   const entries = queue.splice(0, 20);
-  const body = JSON.stringify({ entries, userAgent: navigator.userAgent });
+  const body = JSON.stringify({ entries, userAgent: browserFamily() });
   // sendBeacon survives page unloads; fall back to fetch.
   const sent = navigator.sendBeacon?.("/api/log", new Blob([body], { type: "application/json" }));
   if (!sent) fetch("/api/log", { method: "POST", body, headers: { "Content-Type": "application/json" }, keepalive: true }).catch(() => {});
@@ -35,7 +50,7 @@ export function logToServer(level: Entry["level"], message: string, stack?: stri
   lastMessage = message;
   if (sentThisMinute >= MAX_PER_MINUTE) return;
   sentThisMinute++;
-  queue.push({ level, message: message.slice(0, 2000), stack: stack?.slice(0, 2000), url: location.pathname + location.search, time: new Date().toISOString() });
+  queue.push({ level, message: message.slice(0, 2000), stack: stack?.slice(0, 2000), url: pagePath(), time: new Date().toISOString() });
   if (!timer) timer = setTimeout(flush, 1000);
 }
 
