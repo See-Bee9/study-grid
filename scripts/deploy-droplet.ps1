@@ -1,6 +1,6 @@
 <#
 .SYNOPSIS
-    Builds Study Grid on this PC and ships it to the shared DigitalOcean droplet over SCP.
+    Builds Eagle Quest on this PC and ships it to the shared DigitalOcean droplet over SCP.
 
 .DESCRIPTION
     Publishes the .NET API self-contained for linux-x64 (no .NET runtime needed on the droplet) and

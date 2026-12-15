@@ -45,7 +45,7 @@ switch_current "$APP_ROOT/releases/$RELEASE"
 
 if healthy; then
     prune_releases
-    echo "Study Grid release $RELEASE is live."
+    echo "Eagle Quest release $RELEASE is live."
     exit 0
 fi
 

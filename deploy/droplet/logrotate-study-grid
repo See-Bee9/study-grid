@@ -1,4 +1,4 @@
-# Installed to /etc/logrotate.d/study-grid by provision.sh. Study Grid's visit and error logs are
+# Installed to /etc/logrotate.d/study-grid by provision.sh. Eagle Quest's visit and error logs are
 # rotated every day and nothing older than 14 days is kept.
 /var/log/study-grid/*.log {
     daily

@@ -58,7 +58,7 @@ export default function AccountPage() {
         <h3 style={{ margin: 0 }}>Claude (recommended)</h3>
         <ol style={{ margin: 0, paddingLeft: 20, lineHeight: 1.7 }}>
           <li>In Claude, open <b>Settings → Connectors</b> and choose <b>Add custom connector</b>.</li>
-          <li>Name it <b>Study Grid</b> and paste this address:</li>
+          <li>Name it <b>Eagle Quest</b> and paste this address:</li>
         </ol>
         <div className="row">
           <input readOnly value={account.mcpUrl} style={{ maxWidth: 420, fontFamily: "monospace" }} onFocus={(e) => e.target.select()} />

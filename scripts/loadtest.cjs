@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Study Grid load test: N simulated students join one live game over SignalR, watch clues and buzz.
+// Eagle Quest load test: N simulated students join one live game over SignalR, watch clues and buzz.
 // Usage: node loadtest.cjs <hubUrl> <roomCode|--host token boardId> [students=30] [rounds=8]
 const signalR = require(process.env.SIGNALR || require.resolve("@microsoft/signalr", { paths: [process.cwd()] }));
 const [hubUrl, a2, a3, a4, a5, a6] = process.argv.slice(2);

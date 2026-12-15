@@ -1,4 +1,4 @@
-# Study Grid
+# Eagle Quest
 
 A classroom review game: a grid of categories and point values where players pick a square, see a clue, and give the answer. Built for [jmsgameguides.net](https://jmsgameguides.net).
 
@@ -74,7 +74,7 @@ The API serves a [Model Context Protocol](https://modelcontextprotocol.io) serve
 - **Live games:** `start_game` (returns the student code and a host-screen link), `list_games`, `get_game`, `begin_play`, `remove_player`, `open_clue`, `judge_response`, `reveal_answer`, `back_to_board`, `adjust_score`, `end_game`. Changes reach the host screen and students' laptops instantly over SignalR.
 - `whoami`
 
-**Sign-in.** Study Grid is its own OAuth 2.1 authorization server, following the MCP authorization spec, so it works as a Claude custom connector with no keys to copy:
+**Sign-in.** Eagle Quest is its own OAuth 2.1 authorization server, following the MCP authorization spec, so it works as a Claude custom connector with no keys to copy:
 
 | Endpoint | Purpose |
 | --- | --- |

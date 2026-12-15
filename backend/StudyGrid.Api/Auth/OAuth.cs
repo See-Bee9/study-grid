@@ -11,7 +11,7 @@ using StudyGrid.Api.Data;
 namespace StudyGrid.Api.Auth;
 
 /// <summary>
-/// Study Grid is its own OAuth 2.1 authorization server for the teacher MCP endpoint, as the MCP
+/// Eagle Quest is its own OAuth 2.1 authorization server for the teacher MCP endpoint, as the MCP
 /// authorization spec asks: protected resource metadata (RFC 9728), server metadata (RFC 8414),
 /// dynamic client registration (RFC 7591), authorization code + PKCE S256, resource indicators
 /// (RFC 8707) and rotating refresh tokens. Teachers sign in on the normal login page and approve
@@ -42,7 +42,7 @@ public static class OAuth
             authorization_servers = new[] { o.BaseUrl() },
             scopes_supported = new[] { Scope },
             bearer_methods_supported = new[] { "header" },
-            resource_name = "Study Grid",
+            resource_name = "Eagle Quest",
         });
         app.MapGet("/.well-known/oauth-protected-resource", ProtectedResource);
         app.MapGet("/.well-known/oauth-protected-resource/mcp", ProtectedResource);
@@ -299,7 +299,7 @@ public static class OAuth
     {
         // Problems with the client or redirect URI are shown on the page, never redirected (RFC 6749 4.1.2.1).
         var client = string.IsNullOrEmpty(p.client_id) ? null : await db.OAuthClients.FirstOrDefaultAsync(c => c.ClientId == p.client_id);
-        if (client is null) return (null, "This app isn't registered with Study Grid. Try connecting again from the app.", null);
+        if (client is null) return (null, "This app isn't registered with Eagle Quest. Try connecting again from the app.", null);
         if (string.IsNullOrEmpty(p.redirect_uri) || !RedirectMatches(client.RedirectUris(), p.redirect_uri))
             return (null, "This app asked to send you somewhere it didn't register. Nothing was shared.", null);
 
@@ -307,7 +307,7 @@ public static class OAuth
         if (p.response_type != "code") return (null, "Unsupported request.", Bounce("unsupported_response_type", "Only code is supported."));
         if (string.IsNullOrEmpty(p.code_challenge) || p.code_challenge_method != "S256" || p.code_challenge.Length is < 43 or > 128)
             return (null, "This app didn't use the required security check (PKCE).", Bounce("invalid_request", "PKCE with S256 is required."));
-        if (!ResourceOk(p.resource, o)) return (null, "This app asked for something other than Study Grid.", Bounce("invalid_target", "Unknown resource."));
+        if (!ResourceOk(p.resource, o)) return (null, "This app asked for something other than Eagle Quest.", Bounce("invalid_target", "Unknown resource."));
         return (client, null, null);
     }
 

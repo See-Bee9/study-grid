@@ -24,7 +24,7 @@ export default function DisplayPage() {
       if (e.data?.type === "view" && e.data.view) setView(e.data.view);
     };
     ch.postMessage({ type: "hello" }); // ask the host screen for the current state
-    document.title = "Study Grid board";
+    document.title = "Eagle Quest board";
     return () => ch.close();
   }, [code]);
 

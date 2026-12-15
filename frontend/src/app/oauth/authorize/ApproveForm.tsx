@@ -32,7 +32,7 @@ export default function ApproveForm({ params, clientName, redirectHost, loopback
   return (
     <div className="card narrow stack">
       <div className="eyebrow">Connect an app</div>
-      <h2 style={{ margin: 0 }}>Let &ldquo;{clientName}&rdquo; use your Study Grid account?</h2>
+      <h2 style={{ margin: 0 }}>Let &ldquo;{clientName}&rdquo; use your Eagle Quest account?</h2>
       <p style={{ margin: 0 }}>Signed in as <b>{userName}</b>. If you allow it, this app can:</p>
       <ul style={{ margin: 0, paddingLeft: 20, lineHeight: 1.6 }}>
         <li>See, create, change and delete your boards</li>
@@ -45,7 +45,7 @@ export default function ApproveForm({ params, clientName, redirectHost, loopback
             This app runs on your own computer. Only allow it if you just started connecting it yourself.
           </div>
         )}
-        <div className="muted" style={{ fontSize: ".8rem", marginTop: 6 }}>Only allow apps you started connecting yourself. The app named itself; Study Grid hasn&apos;t checked it.</div>
+        <div className="muted" style={{ fontSize: ".8rem", marginTop: 6 }}>Only allow apps you started connecting yourself. The app named itself; Eagle Quest hasn&apos;t checked it.</div>
       </div>
       {error && <p className="error" style={{ margin: 0 }}>{error}</p>}
       <div className="row">

@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// Study Grid fake class, for trying the host screen on a dev box: N simulated students join a game
+// Eagle Quest fake class, for trying the host screen on a dev box: N simulated students join a game
 // and stay connected. When a clue opens, a few of them buzz in after a short, random delay.
 // Press Ctrl+C to make them all leave.
 // Usage (from frontend/, which has @microsoft/signalr): node ../scripts/fake-class.cjs <CODE> [students=15] [hubUrl]

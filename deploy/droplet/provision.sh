@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# One-time (safe to re-run) setup for Study Grid on the shared droplet: service user, folders,
+# One-time (safe to re-run) setup for Eagle Quest on the shared droplet: service user, folders,
 # a private Node 22 (no system packages changed), systemd units, the nginx site and HTTPS.
 # Leaves the obxbeachbirds site, its user and its units untouched.
 set -euo pipefail

@@ -31,7 +31,7 @@ public class TeacherTools(AppDb db, RoomManager rooms, GameBroadcaster game, IHt
 
     // ---------- Account ----------
 
-    [McpServerTool(Name = "whoami", ReadOnly = true, Title = "Who am I"), Description("The Study Grid teacher account these tools act as.")]
+    [McpServerTool(Name = "whoami", ReadOnly = true, Title = "Who am I"), Description("The Eagle Quest teacher account these tools act as.")]
     public object WhoAmI() => new { username = Me.Username, name = Me.DisplayName, role = Me.Role.ToString().ToLowerInvariant(), site = options.BaseUrl() };
 
     // ---------- Boards ----------

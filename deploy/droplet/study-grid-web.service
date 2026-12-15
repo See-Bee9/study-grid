@@ -1,5 +1,5 @@
 [Unit]
-Description=Study Grid web (Next.js)
+Description=Eagle Quest web (Next.js)
 After=network-online.target study-grid-api.service
 Wants=network-online.target
 
