@@ -55,7 +55,16 @@ export default function DisplayPage() {
               <div className="who">{view.waiting} {view.waiting === 1 ? "student" : "students"} in</div>
             </div>
           ) : view.phase === "ended" ? (
-            <div className="stage"><div className="prompt">Thanks for playing!</div></div>
+            <div className="stage">
+              <div className="meta">Thanks for playing!</div>
+              {view.scores && view.scores.length > 0 && (
+                <ol className="final-scores">
+                  {view.scores.map((t, i) => (
+                    <li key={i}><span className="rank">{view.scores!.findIndex((o) => o.score === t.score) + 1}</span><span className="name">{t.name}</span><span className="pts">{t.score}</span></li>
+                  ))}
+                </ol>
+              )}
+            </div>
           ) : view.phase === "board" || !view.clue ? (
             <BoardGrid categories={view.categories} onPick={(cat, clue) => channel.current?.postMessage({ type: "pick", cat, clue })} />
           ) : (

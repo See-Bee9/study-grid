@@ -270,6 +270,11 @@ code { background: #f1f5f9; padding: 2px 6px; border-radius: 6px; font-size: .9e
 .display .stage .who b { color: #fff; }
 .display .stage .join-url { color: #fff; font-weight: 800; line-height: 1; white-space: nowrap; max-width: 96vw; }
 .display .stage .code { color: var(--gold); font-size: clamp(3rem, 10vw, 9rem); font-weight: 800; letter-spacing: .12em; line-height: 1; }
+.display .final-scores { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2.5vh; min-width: min(70vw, 900px); }
+.display .final-scores li { display: flex; align-items: baseline; gap: 3vw; color: var(--gold); font-weight: 800; font-size: clamp(2rem, 6vw, 5.5rem); line-height: 1.05; border-bottom: 3px solid rgba(252,211,77,.35); padding-bottom: 1.5vh; }
+.display .final-scores .rank { width: 9vw; text-align: left; opacity: .7; }
+.display .final-scores .name { flex: 1; text-align: left; white-space: nowrap; }
+.display .final-scores .pts { font-variant-numeric: tabular-nums; }
 .display .corner { position: absolute; right: 1.2vw; bottom: 1.2vh; display: flex; gap: 8px; opacity: .25; transition: opacity .2s; }
 .display .corner:hover { opacity: 1; }
 .display .corner button { background: transparent; color: #fff; border: 1px solid rgba(255,255,255,.4); border-radius: 0; padding: 6px 10px; font: inherit; font-size: .8rem; cursor: pointer; }
