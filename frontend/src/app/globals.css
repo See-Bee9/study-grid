@@ -131,8 +131,8 @@ label { font-weight: 600; font-size: .75rem; color: var(--label); display: block
 .clue-view .answer { color: var(--gold); font-size: 1.5rem; font-weight: 800; }
 .clue-view .host-note { color: #bfdbfe; font-size: .9rem; }
 .clue-view .btn.ghost, .clue-view .btn.secondary { background: transparent; color: #fff; border-color: rgba(255,255,255,.3); }
-.btn.shake { animation: shake-good .5s ease-in-out .15s 2; }
-@keyframes shake-good { 0%, 100% { transform: translateX(0) rotate(0); } 20% { transform: translateX(-4px) rotate(-2deg); } 40% { transform: translateX(4px) rotate(2deg); } 60% { transform: translateX(-3px) rotate(-1deg); } 80% { transform: translateX(3px) rotate(1deg); } }
+.btn.shake { animation: shake-good .4s ease-in-out .15s 1; }
+@keyframes shake-good { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-2px); } 50% { transform: translateX(2px); } 75% { transform: translateX(-1px); } }
 @media (prefers-reduced-motion: reduce) { .btn.shake { animation: none; } }
 .clue-view .btn.ghost:hover, .clue-view .btn.secondary:hover { background: rgba(255,255,255,.08); }
 .clue-view input { max-width: 420px; }
