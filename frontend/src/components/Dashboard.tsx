@@ -54,7 +54,7 @@ export default function Dashboard({ signedIn }: { signedIn: boolean }) {
       {error && <p className="error">{error}</p>}
       {!boards && !error && <p className="muted">Loading…</p>}
       {boards?.length === 0 && <p className="muted">No boards yet. Create one to get started.</p>}
-      <div className="cards boards-grid">
+      <div className={`cards boards-grid ${(boards?.length ?? 0) > 3 ? "many" : ""}`}>
         {boards?.map((b) => (
           <div key={b.id} className="card stack" style={{ gap: 10 }}>
             <div>

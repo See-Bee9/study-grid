@@ -63,7 +63,7 @@ h3 { font-size: 1.05rem; font-weight: 700; }
 /* ---- Buttons ---- */
 .btn {
   display: inline-flex; align-items: center; justify-content: center; gap: 6px;
-  border: 1px solid transparent; border-radius: 12px; padding: 10px 18px; font: inherit; font-weight: 700; font-size: .95rem;
+  border: 1px solid transparent; border-radius: 0; padding: 10px 18px; font: inherit; font-weight: 700; font-size: .95rem;
   background: var(--blue); color: #fff; cursor: pointer; text-decoration: none; transition: background .15s;
 }
 .btn:hover { background: var(--blue-dark); }
@@ -76,7 +76,7 @@ h3 { font-size: 1.05rem; font-weight: 700; }
 .btn.good:hover { background: var(--good-dark); }
 .btn.bad { background: var(--bad); }
 .btn.bad:hover { background: var(--bad-dark); }
-.btn.small { padding: 6px 12px; font-size: .8rem; border-radius: 10px; }
+.btn.small { padding: 6px 12px; font-size: .8rem; border-radius: 0; }
 .btn.block { width: 100%; padding: 12px 18px; }
 .row { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
 .stack { display: flex; flex-direction: column; gap: 12px; }
@@ -98,9 +98,10 @@ body:has(.boards-panel) .footer, body:has(.boards-panel) .topbar { border-color:
 .boards-panel .card { border-radius: 0; background: #e8ecf2; border-color: transparent; box-shadow: 0 6px 18px rgba(2,6,23,.25); color: var(--ink, #0f172a); }
 .boards-panel .card .btn.ghost { background: transparent; border-color: #cbd5e1; }
 .boards-panel > .row .btn { background: var(--gold); color: var(--blue-deep); }
-/* Up to three cards per row; any row with fewer is centered. */
+/* Three cards per row. With three or fewer boards the row is centered. */
 .cards.boards-grid { display: flex; flex-wrap: wrap; justify-content: center; }
 .boards-grid > .card { flex: 0 1 calc((100% - 32px) / 3); }
+.cards.boards-grid.many { justify-content: flex-start; } /* more than three: a plain left-to-right grid */
 @media (max-width: 900px) { .boards-grid > .card { flex-basis: 100%; } }
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; }
 .muted { color: var(--muted); }
@@ -230,7 +231,7 @@ code { background: #f1f5f9; padding: 2px 6px; border-radius: 6px; font-size: .9e
 
 .footer { width: 100%; max-width: 1152px; margin: 0 auto; padding: 16px 20px 24px; display: flex; gap: 16px; flex-wrap: wrap; color: var(--muted); font-size: .8rem; border-top: 1px solid var(--line); }
 .footer a { color: var(--muted); }
-.score .btn.small { padding: 4px 8px; font-size: .75rem; border-radius: 8px; }
+.score .btn.small { padding: 4px 8px; font-size: .75rem; border-radius: 0; }
 
 /* ---- Projector window (/display/CODE): full screen, no site chrome ---- */
 .display { position: fixed; inset: 0; z-index: 50; background: var(--blue-deep); color: #fff; display: flex; flex-direction: column; padding: 2.5vh 2.5vw; gap: 2vh; overflow: hidden; }
@@ -253,7 +254,7 @@ code { background: #f1f5f9; padding: 2px 6px; border-radius: 6px; font-size: .9e
 .display .stage .code { color: var(--gold); font-size: clamp(3rem, 10vw, 9rem); font-weight: 800; letter-spacing: .12em; line-height: 1; }
 .display .corner { position: absolute; right: 1.2vw; bottom: 1.2vh; display: flex; gap: 8px; opacity: .25; transition: opacity .2s; }
 .display .corner:hover { opacity: 1; }
-.display .corner button { background: transparent; color: #fff; border: 1px solid rgba(255,255,255,.4); border-radius: 8px; padding: 6px 10px; font: inherit; font-size: .8rem; cursor: pointer; }
+.display .corner button { background: transparent; color: #fff; border: 1px solid rgba(255,255,255,.4); border-radius: 0; padding: 6px 10px; font: inherit; font-size: .8rem; cursor: pointer; }
 
 /* ---- Board editor ---- */
 .clue-grid { display: grid; grid-template-columns: 84px minmax(0, 3fr) minmax(0, 2fr) 36px; gap: 8px; align-items: start; }
