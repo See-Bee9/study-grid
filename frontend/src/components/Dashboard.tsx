@@ -45,7 +45,7 @@ export default function Dashboard({ signedIn }: { signedIn: boolean }) {
           </p>
         </section>
       )}
-      {signedIn && <>
+      {signedIn && <section className="boards-panel">
       <div className="row" style={{ justifyContent: "space-between" }}>
         <h2 style={{ margin: 0 }}>Game boards</h2>
         {isTeacher && <Link className="btn" href="/boards/new">+ New board</Link>}
@@ -71,7 +71,7 @@ export default function Dashboard({ signedIn }: { signedIn: boolean }) {
           </div>
         ))}
       </div>
-      </>}
+      </section>}
     </div>
   );
 }
