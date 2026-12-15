@@ -7,16 +7,13 @@ import { cleanCode, showCode } from "@/lib/code";
 import { teamColor } from "@/lib/teams";
 import { createHub, hubErrorMessage, type RoomState } from "@/lib/hub";
 
-type Lobby = { code: string; boardTitle: string };
 type Joined = { playerId: string; key: string; name: string };
 
 export default function PlayPage() {
   const { code } = useParams<{ code: string }>();
   const hub = useRef<HubConnection | null>(null);
   const [state, setState] = useState<RoomState | null>(null);
-  const [lobby, setLobby] = useState<Lobby | null>(null);
   const [playerId, setPlayerId] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
   const [fatal, setFatal] = useState<string | null>(null);
   const [ended, setEnded] = useState(false);
   const storageKey = `sg-player-${cleanCode(code)}`;
@@ -48,25 +45,16 @@ export default function PlayPage() {
       try {
         await conn.start();
         if (await rejoin()) return;
-        const l = await conn.invoke<Lobby>("PeekRoom", code);
-        if (!cancelled) setLobby(l);
+        // No extra click: entering the code is the join.
+        const res = await conn.invoke<Joined>("JoinRoom", code, null);
+        localStorage.setItem(storageKey, res.key); // keep it even if unmounted, so a remount rejoins as the same player
+        if (!cancelled) setPlayerId(res.playerId);
       } catch (e) {
         if (!cancelled) setFatal(hubErrorMessage(e));
       }
     }, 0);
     return () => { cancelled = true; clearTimeout(timer); conn.stop(); };
   }, [code, storageKey]);
-
-  async function join() {
-    setError(null);
-    try {
-      const res = await hub.current!.invoke<Joined>("JoinRoom", code, null);
-      localStorage.setItem(storageKey, res.key);
-      setPlayerId(res.playerId);
-    } catch (e) {
-      setError(hubErrorMessage(e));
-    }
-  }
 
   useEffect(() => {
     // Space bar buzzes, so students don't have to find the button.
@@ -90,16 +78,7 @@ export default function PlayPage() {
   }
 
   if (!playerId) {
-    if (!lobby) return <p className="muted">Finding game {showCode(code)}…</p>;
-    return (
-      <div className="card narrow">
-        <div className="eyebrow">Game {showCode(lobby.code)}</div>
-        <h2 style={{ marginTop: 6 }}>{lobby.boardTitle}</h2>
-        <p className="muted">You&apos;ll get a nickname for this game. No name needed.</p>
-        <button className="btn block" autoFocus onClick={join}>Join game</button>
-        {error && <p className="error" style={{ marginBottom: 0 }}>{error}</p>}
-      </div>
-    );
+    return <p className="muted">Joining game {showCode(code)}…</p>;
   }
 
   const player = state?.players.find((p) => p.id === playerId);
