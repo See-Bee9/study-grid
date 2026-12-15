@@ -86,7 +86,12 @@ h3 { font-size: 1.05rem; font-weight: 700; }
 .card.narrow { max-width: 448px; margin: 40px auto; padding: 32px; }
 /* The game boards page paints the whole area between header and footer blue (full width, not just the content column). */
 body:has(.boards-panel) main { background: var(--blue-deep); box-shadow: 0 0 0 100vmax var(--blue-deep); clip-path: inset(0 -100vmax); }
-body:has(.boards-panel) .footer { border-top-color: transparent; }
+/* Header and footer are a soft gray everywhere except the live game screen, which keeps them white. */
+.footer { background: #e8ecf2; box-shadow: 0 0 0 100vmax #e8ecf2; clip-path: inset(0 -100vmax); }
+.topbar { background: rgba(232, 236, 242, .92); }
+body:has(.game-stage) .topbar { background: rgba(255,255,255,.92); }
+body:has(.game-stage) .footer { background: transparent; box-shadow: none; }
+body:has(.boards-panel) .footer, body:has(.boards-panel) .topbar { border-color: transparent; }
 .boards-panel { color: #fff; display: flex; flex-direction: column; gap: 20px; }
 .boards-panel > .row h2 { color: #fff; }
 .boards-panel > .muted, .boards-panel > .error { color: #bfdbfe; margin: 0; }
