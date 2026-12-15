@@ -4,6 +4,7 @@ import { useParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { HubConnection } from "@microsoft/signalr";
 import { cleanCode, showCode } from "@/lib/code";
+import { teamColor } from "@/lib/teams";
 import { createHub, hubErrorMessage, type RoomState } from "@/lib/hub";
 
 type Lobby = { code: string; boardTitle: string };
@@ -131,6 +132,7 @@ export default function PlayPage() {
   // In team play the team buzzes, gets locked out and scores as one.
   const team = player.teamId ? state.players.find((p) => p.id === player.teamId) ?? null : null;
   const side = team?.id ?? player.id;
+  const color = team ? teamColor(state.players.filter((p) => p.isLocal).findIndex((p) => p.id === team.id)) : undefined;
   const inQueue = state.buzzQueue.indexOf(side);
   const locked = state.lockedOut.includes(side);
   const teammateBuzzed = team && inQueue >= 0 && state.buzzedBy?.[side] !== player.id;
@@ -158,7 +160,7 @@ export default function PlayPage() {
         <div>
           <div className="muted" style={{ fontSize: ".75rem", fontWeight: 600 }}>Game {showCode(state.code)}</div>
           <div className="muted" style={{ fontSize: ".75rem", fontWeight: 600 }}>You are</div>
-          <div style={{ fontWeight: 700 }}>{player.name}{team && <span className="muted"> on {team.name}</span>}</div>
+          <div style={{ fontWeight: 700 }}>{player.name}{team && <span className="muted"> on <b style={{ color }}>{team.name}</b></span>}</div>
         </div>
         <div style={{ textAlign: "right" }}>
           <div className="muted" style={{ fontSize: ".75rem", fontWeight: 600 }}>{team ? "Team score" : "Score"}</div>
@@ -179,7 +181,7 @@ export default function PlayPage() {
             That&apos;s your nickname for this game.{" "}
             {!state.started
               ? "Waiting for your teacher to start. You'll be put on a team when the game begins."
-              : <>{team && <>You&apos;re on <b>{team.name}</b>. </>}Waiting for your teacher to pick a clue.</>}
+              : <>{team && <>You&apos;re on <b style={{ color }}>{team.name}</b>. </>}Waiting for your teacher to pick a clue.</>}
           </p>
           <div className="row" style={{ justifyContent: "center", gap: 8 }}>
             {state.players.filter((p) => !p.isLocal && (!team || p.teamId === team.id))

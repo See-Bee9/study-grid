@@ -5,6 +5,8 @@ import { useParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { HubConnection } from "@microsoft/signalr";
 import BoardGrid from "@/components/BoardGrid";
+import Standings from "@/components/Standings";
+import { teamColor } from "@/lib/teams";
 import { showCode } from "@/lib/code";
 import { displayChannel, toDisplayView } from "@/lib/display";
 import { createHub, hubErrorMessage, type RoomState } from "@/lib/hub";
@@ -84,7 +86,7 @@ export default function HostPage() {
     return by ? `${byId[id]?.name} (${byId[by]?.name ?? "?"})` : byId[id]?.name;
   };
   // Highest score first; on a tie, hand-scored teams come before students so a new team is easy to find.
-  const ranked = (teamPlay ? teams : [...state.players]).sort((a, b) => b.score - a.score || Number(b.isLocal) - Number(a.isLocal));
+  const ranked = [...(teamPlay ? teams : state.players)].sort((a, b) => b.score - a.score || Number(b.isLocal) - Number(a.isLocal));
 
   if (ended) {
     return (
@@ -165,10 +167,17 @@ export default function HostPage() {
           <span className="muted" style={{ fontSize: ".8rem" }}>Only you see scores</span>
         </div>
         {studentCount === 0 && <p className="muted" style={{ margin: 0 }}>Waiting for players. Each student gets a random nickname when they join; nobody types a name. Students are dealt onto the three teams as they join.</p>}
+        <div className={teamPlay ? "teams-layout" : ""}>
+        {teamPlay && (
+          <div>
+            <div className="eyebrow" style={{ marginBottom: 8 }}>Standings</div>
+            <Standings teams={teams} />
+          </div>
+        )}
         <div className={`scoreboard ${teamPlay ? "teams" : ""}`}>
-          {ranked.map((p) => (
-            <div key={p.id} className={`score ${state.buzzQueue[0] === p.id ? "buzzed" : ""} ${p.connected ? "" : "offline"}`}>
-              <div className="name">{p.name}</div>
+          {(teamPlay ? teams : ranked).map((p, ti) => (
+            <div key={p.id} style={teamPlay ? { borderTop: `4px solid ${teamColor(ti)}` } : undefined} className={`score ${state.buzzQueue[0] === p.id ? "buzzed" : ""} ${p.connected ? "" : "offline"}`}>
+              <div className="name" style={teamPlay ? { color: teamColor(ti) } : undefined}>{p.name}</div>
               <div className="pts">{p.score}</div>
               {p.isLocal && (
                 <div className="members">
@@ -190,6 +199,7 @@ export default function HostPage() {
               </div>
             </div>
           ))}
+        </div>
         </div>
       </div>}
     </div>

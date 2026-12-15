@@ -92,6 +92,17 @@ h3 { font-size: 1.05rem; font-weight: 700; }
 .chip { display: inline-block; padding: 6px 12px; border-radius: 999px; background: #f1f5f9; color: #334155; font-size: .85rem; font-weight: 600; }
 .chip.small { padding: 2px 8px; font-size: .72rem; }
 .chip.offline { opacity: .5; }
+.teams-layout { display: grid; grid-template-columns: 200px minmax(0, 1fr); gap: 16px; align-items: start; }
+@media (max-width: 760px) { .teams-layout { grid-template-columns: 1fr; } }
+.standings { position: relative; }
+.standing { position: absolute; left: 0; right: 0; top: 0; height: 38px; display: flex; align-items: center; gap: 8px; padding: 0 10px;
+  background: #fff; border: 1px solid var(--line, #e2e8f0); border-left: 4px solid; border-radius: 8px; font-size: .9rem;
+  transition: transform .7s cubic-bezier(.22, 1, .36, 1); }
+@media (prefers-reduced-motion: reduce) { .standing { transition: none; } }
+.standing .place { font-weight: 800; color: #64748b; width: 14px; }
+.standing .dot { width: 10px; height: 10px; border-radius: 50%; }
+.standing .nm { font-weight: 700; flex: 1; }
+.standing .sc { font-weight: 800; color: var(--blue); font-variant-numeric: tabular-nums; }
 .waiting-room { background: var(--blue-deep); color: #fff; border-radius: 16px; padding: 40px 24px; display: flex; flex-direction: column; align-items: center; gap: 16px; text-align: center; }
 .waiting-room .count { font-size: 2.2rem; font-weight: 800; }
 .waiting-room p { color: #bfdbfe; margin: 0; max-width: 560px; }
