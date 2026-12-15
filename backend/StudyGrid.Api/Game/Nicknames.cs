@@ -15,8 +15,8 @@ public static class Nicknames
     private static readonly string[] Adjectives =
     [
         "Blue", "Bold", "Brave", "Bright", "Calm", "Cheerful", "Clever", "Cosmic", "Crimson", "Daring",
-        "Golden", "Green", "Happy", "Lucky", "Lunar", "Mighty", "Nimble", "Noble", "Purple", "Rapid",
-        "Royal", "Silver", "Solar", "Speedy", "Stellar", "Swift", "Turbo", "Vivid", "Wise", "Zesty",
+        "Golden", "Green", "Happy", "Lucky", "Lunar", "Mighty", "Nimble", "Noble", "Purple", "Radiant",
+        "Rapid", "Royal", "Silver", "Solar", "Speedy", "Stellar", "Swift", "Turbo", "Vivid", "Wise",
     ];
 
     private static readonly string[] Animals =
