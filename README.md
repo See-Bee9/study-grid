@@ -90,6 +90,8 @@ In Claude: **Settings → Connectors → Add custom connector**, address `https:
 
 ## Load test
 
+`scripts/fake-class.cjs` fills a game you're hosting with pretend students, to see the host screen with a full class. They stay connected, and a few buzz in on each clue, until you press Ctrl+C. From `frontend/`: `node ../scripts/fake-class.cjs ABC-234 15` (local API by default; pass a hub URL as the third argument for another server).
+
 `scripts/loadtest.cjs` plays a live game with simulated students over SignalR and reports how fast clues and buzzes reach everyone. Run it from `frontend/` (it uses that folder's `@microsoft/signalr`):
 
 ```
