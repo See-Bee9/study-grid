@@ -44,6 +44,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         <main>{children}</main>
         <footer className="footer">
           <Link href="/terms">Terms of use</Link>
+          <a href="https://github.com/See-Bee9/study-grid">Source code</a>
           <span>A free study tool for the school. Not affiliated with any TV game show.</span>
         </footer>
       </body>

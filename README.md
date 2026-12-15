@@ -125,3 +125,9 @@ scripts/       deploy-droplet.ps1
 - New tables are added to an existing database at startup (no EF migrations); changing an existing table still needs a fresh database.
 - One board per game by design: no second round, final round or wagers. No timers yet.
 - Solo study is turned off for now: students have no accounts, so boards (and their answers) are visible to teachers only.
+
+## License
+
+Copyright (C) 2026 See-Bee9.
+
+Eagle Quest is free software under the [GNU Affero General Public License v3.0 or later](LICENSE). You can use, change and share it, but if you run a changed copy for other people over a network, you must offer them its source code under the same license. The site footer links to this repository for that reason.
