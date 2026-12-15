@@ -117,7 +117,6 @@ export default function HostPage() {
             <rect x="2" y="4" width="15" height="11" /><path d="M7 19h5M9.5 15v4" /><path d="M15 2h7v7M22 2l-8 8" />
           </svg>
         </button>
-        <span className="muted" style={{ fontSize: ".85rem", marginLeft: 4 }}>{state.remaining} clues left</span>
         <button className="btn bad icon-btn" style={{ marginLeft: "auto" }} data-hint="End game" aria-label="End game" onClick={() => { if (confirm("End the game for everyone?")) call("EndGame"); }}>
           {/* stop */}
           <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><rect x="5" y="5" width="14" height="14" /></svg>
