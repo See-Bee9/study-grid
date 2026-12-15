@@ -41,6 +41,9 @@ export default function Dashboard({ signedIn }: { signedIn: boolean }) {
           <h1>{BRAND.name}</h1>
           <p>{BRAND.tagline}</p>
           <Link className="btn" href="/join" style={{ fontSize: "1.1rem", padding: "14px 28px" }}>Join a class game</Link>
+          <p className="muted" style={{ fontSize: ".85rem", marginTop: 16 }}>
+            By using this site you agree to the <Link href="/terms">terms of use</Link>.
+          </p>
         </section>
       )}
 
@@ -70,11 +73,6 @@ export default function Dashboard({ signedIn }: { signedIn: boolean }) {
           </div>
         ))}
       </div>
-      {!signedIn && (
-        <p className="muted" style={{ fontSize: ".9rem" }}>
-          Teachers: <Link href="/login">log in</Link> to make boards and run class games. By using this site you agree to the <Link href="/terms">terms of use</Link>.
-        </p>
-      )}
     </div>
   );
 }
