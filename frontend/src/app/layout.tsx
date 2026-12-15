@@ -22,7 +22,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         <header className="topbar">
           <div className="topbar-inner">
           <Link href="/" className="brand">
-            <span className="brand-mark">SG</span>
+            <span className="brand-mark">EQ</span>
             {BRAND.name}
           </Link>
           <nav className="user">
