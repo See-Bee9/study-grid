@@ -80,6 +80,16 @@ h3 { font-size: 1.05rem; font-weight: 700; }
 .btn.secondary:hover, .btn.ghost:hover { background: var(--bg); }
 .btn.good { background: var(--good); }
 .btn.good:hover { background: var(--good-dark); }
+/* Round icon buttons (host toolbar), with a hint label that appears on hover or keyboard focus. */
+.btn.icon-btn { width: 48px; height: 48px; padding: 0; border-radius: 50%; position: relative; }
+.btn.icon-btn[data-hint]::after {
+  content: attr(data-hint); position: absolute; top: calc(100% + 10px); left: 50%; transform: translateX(-50%);
+  background: var(--ink); color: #fff; font-size: .78rem; font-weight: 600; white-space: nowrap; padding: 6px 10px;
+  opacity: 0; pointer-events: none; transition: opacity .15s .3s; z-index: 20;
+}
+.btn.icon-btn:last-child[data-hint]::after { left: auto; right: 0; transform: none; }
+.btn.icon-btn.hint-start[data-hint]::after { left: 0; right: auto; transform: none; }
+.btn.icon-btn:hover::after, .btn.icon-btn:focus-visible::after { opacity: 1; }
 .btn.bad { background: var(--bad); }
 .btn.bad:hover { background: var(--bad-dark); }
 .btn.small { padding: 6px 12px; font-size: .8rem; border-radius: 0; }

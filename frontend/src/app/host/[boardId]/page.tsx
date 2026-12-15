@@ -111,9 +111,17 @@ export default function HostPage() {
         </div>
       </div>
       <div className="toolbar">
-        <button className="btn" title="Opens the board in its own window. Drag it to the projector; answers and scores stay here." onClick={openDisplay}>Open board window</button>
+        <button className="btn icon-btn hint-start" data-hint="Open the board in its own window for the projector" aria-label="Open board window" onClick={openDisplay}>
+          {/* a screen with an arrow out of it */}
+          <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <rect x="2" y="4" width="15" height="11" /><path d="M7 19h5M9.5 15v4" /><path d="M15 2h7v7M22 2l-8 8" />
+          </svg>
+        </button>
         <span className="muted" style={{ fontSize: ".85rem", marginLeft: 4 }}>{state.remaining} clues left</span>
-        <button className="btn bad" style={{ marginLeft: "auto" }} onClick={() => { if (confirm("End the game for everyone?")) call("EndGame"); }}>End game</button>
+        <button className="btn bad icon-btn" style={{ marginLeft: "auto" }} data-hint="End game" aria-label="End game" onClick={() => { if (confirm("End the game for everyone?")) call("EndGame"); }}>
+          {/* stop */}
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true"><rect x="5" y="5" width="14" height="14" /></svg>
+        </button>
       </div>
 
       {/* One fixed-size box for the waiting room, the board and the clue, so the page never jumps during play. */}
