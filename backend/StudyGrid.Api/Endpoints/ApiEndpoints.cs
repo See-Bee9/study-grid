@@ -53,6 +53,13 @@ public static class ApiEndpoints
         api.MapGet("/me", (HttpContext ctx) => Results.Ok(Me(ctx.AppUser())))
             .AddEndpointFilter(new RequireAccountFilter(Role.Teacher));
 
+        // The host screen's live-game connection uses this instead of the session token.
+        api.MapPost("/hub-token", (HttpContext ctx, Accounts accounts) =>
+        {
+            ctx.Response.Headers.CacheControl = "no-store";
+            return Results.Ok(new { token = accounts.IssueHubToken(ctx.AppUser()) });
+        }).AddEndpointFilter(new RequireAccountFilter(Role.Teacher));
+
         // ---- Boards: teachers only. Students never see boards; they join a live game with a code. ----
         var boards = api.MapGroup("/boards");
         var teacherOnly = new RequireAccountFilter(Role.Teacher);

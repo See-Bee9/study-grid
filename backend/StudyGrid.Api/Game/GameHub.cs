@@ -17,13 +17,14 @@ public class GameHub(RoomManager rooms, Accounts accounts, AppDb db, GameBroadca
     {
         var me = await RequireHostUser();
         var board = await db.Boards.FindAsync(boardId);
-        if (board is null || !(board.IsShared || board.OwnerSub == me.Sub || me.IsAdmin()))
+        if (board is null || !Endpoints.ApiEndpoints.CanRead(board, me))
             throw new HubException("Board not found.");
         var content = board.GetContent();
         if (content.Categories.Count == 0) throw new HubException("That board has no categories yet.");
 
         var room = rooms.Create(me.Sub, board.Title, content);
         room.HostConnectionId = Context.ConnectionId;
+        Context.Items[HostedKey] = true;
         await Groups.AddToGroupAsync(Context.ConnectionId, room.Code);
         await Broadcast(room);
         return new { code = room.Code };
@@ -36,6 +37,7 @@ public class GameHub(RoomManager rooms, Accounts accounts, AppDb db, GameBroadca
         var room = rooms.Get(code) ?? throw new HubException("That game has ended.");
         if (room.HostSub != me.Sub) throw new HubException("You are not the host of this game.");
         room.HostConnectionId = Context.ConnectionId;
+        Context.Items[HostedKey] = true;
         await Groups.AddToGroupAsync(Context.ConnectionId, room.Code);
         await Broadcast(room);
     }
@@ -89,6 +91,8 @@ public class GameHub(RoomManager rooms, Accounts accounts, AppDb db, GameBroadca
         lock (room.Sync)
         {
             p = string.IsNullOrEmpty(key) ? null : room.Players.FirstOrDefault(x => x.Key == key);
+            // One player per connection: asking again gets the same player back, not a second one.
+            p ??= room.Players.FirstOrDefault(x => x.ConnectionId == Context.ConnectionId);
             p ??= room.AddPlayer(NewKey());
             p.ConnectionId = Context.ConnectionId;
             room.LastActivity = DateTime.UtcNow;
@@ -100,7 +104,9 @@ public class GameHub(RoomManager rooms, Accounts accounts, AppDb db, GameBroadca
 
     public async Task Buzz(string code)
     {
-        var room = rooms.Get(code) ?? throw new HubException("That game has ended.");
+        // Silent for a wrong code, exactly as for a real game the caller isn't in, so this can't be used
+        // to hunt for live games around the wrong-code limit.
+        if (rooms.Get(code) is not { } room) return;
         lock (room.Sync)
         {
             var p = room.Players.FirstOrDefault(x => x.ConnectionId == Context.ConnectionId);
@@ -134,9 +140,12 @@ public class GameHub(RoomManager rooms, Accounts accounts, AppDb db, GameBroadca
 
     // ---------- Helpers ----------
 
+    /// <summary>Set on a connection once it has created or resumed a game as its signed-in host.</summary>
+    private const string HostedKey = "hosted";
+
     private async Task<AppUser> RequireHostUser()
     {
-        var me = await accounts.FromPrincipalAsync(Context.User!);
+        var me = await accounts.FromPrincipalAsync(Context.User!, forHub: true);
         if (me is null) throw new HubException("Sign in as a teacher to run a live game.");
         return me;
     }
@@ -173,6 +182,9 @@ public class GameHub(RoomManager rooms, Accounts accounts, AppDb db, GameBroadca
 
     private async Task HostAction(string code, Action<Room> action)
     {
+        // A connection that has never hosted gets the same answer whether or not the code is a live game,
+        // so host actions can't be used to hunt for games around the wrong-code limit.
+        if (!Context.Items.ContainsKey(HostedKey)) throw new HubException("Only the host can do that.");
         var room = rooms.Get(code) ?? throw new HubException("That game has ended.");
         if (room.HostConnectionId != Context.ConnectionId) throw new HubException("Only the host can do that.");
         lock (room.Sync)

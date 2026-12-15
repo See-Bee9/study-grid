@@ -34,7 +34,7 @@ public class Invite
     public int Id { get; set; }
     public required string TokenHash { get; set; }
     public Role Role { get; set; } = Role.Teacher;
-    /// <summary>Who it's for, as the admin wrote it (e.g. "Mrs. Estep"). Shown on the admin page only.</summary>
+    /// <summary>Who it's for, as the admin wrote it (e.g. "Mrs. Smith"). Shown on the admin page only.</summary>
     public string? Note { get; set; }
     public int? ForUserId { get; set; }
     public string? CreatedBy { get; set; }

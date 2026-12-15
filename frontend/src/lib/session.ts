@@ -47,6 +47,23 @@ function decode(token: string): Record<string, unknown> | null {
 }
 
 /**
+ * True when a request that changes something came from this site's own pages. The session cookie's
+ * SameSite setting already keeps other sites out; this is a second lock. Browsers send Sec-Fetch-Site
+ * (or at least Origin) on such requests; scripts and tools that send neither carry no cookie to abuse.
+ */
+export function fromThisSite(headers: Headers): boolean {
+  const site = headers.get("sec-fetch-site");
+  if (site) return site === "same-origin" || site === "none";
+  const origin = headers.get("origin");
+  if (!origin) return true;
+  try {
+    return new URL(origin).host === (headers.get("x-forwarded-host") ?? headers.get("host"));
+  } catch {
+    return false;
+  }
+}
+
+/**
  * The visitor's IP for the API's rate limits. nginx sets X-Real-IP; the last X-Forwarded-For entry is the one
  * nginx added, so a visitor can't pick their own by sending the header themselves.
  */
