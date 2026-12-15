@@ -53,7 +53,7 @@ public static class ApiEndpoints
         api.MapGet("/me", (HttpContext ctx) => Results.Ok(Me(ctx.AppUser())))
             .AddEndpointFilter(new RequireAccountFilter(Role.Teacher));
 
-        // ---- Boards: anyone can read shared boards (solo study needs no account); teachers create and edit ----
+        // ---- Boards: teachers only. Students never see boards; they join a live game with a code. ----
         var boards = api.MapGroup("/boards");
         var teacherOnly = new RequireAccountFilter(Role.Teacher);
 
@@ -66,7 +66,7 @@ public static class ApiEndpoints
                 .OrderByDescending(b => b.UpdatedAt).ToListAsync();
             return list.Select(b => new BoardSummary(b.Id, b.Title, b.Subject, b.OwnerName, b.IsShared,
                 b.OwnerSub == mine, b.GetContent().Categories.Count, b.UpdatedAt));
-        });
+        }).AddEndpointFilter(teacherOnly);
 
         boards.MapGet("/{id:int}", async (int id, HttpContext ctx, AppDb db, Accounts accounts) =>
         {
@@ -74,7 +74,7 @@ public static class ApiEndpoints
             var b = await db.Boards.FindAsync(id);
             if (b is null || !CanRead(b, me)) return Results.NotFound();
             return Results.Ok(ToDto(b, me));
-        });
+        }).AddEndpointFilter(teacherOnly);
 
         boards.MapPost("/", async (SaveBoardRequest req, HttpContext ctx, AppDb db) =>
         {

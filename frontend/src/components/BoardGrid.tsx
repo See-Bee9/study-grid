@@ -5,7 +5,7 @@ type Props = {
   onPick?: (cat: number, clue: number) => void;
 };
 
-/** The category-by-points grid used by solo study, the host screen and the projector window. */
+/** The category-by-points grid used by the host screen and the projector window. */
 export default function BoardGrid({ categories, onPick }: Props) {
   const rows = Math.max(0, ...categories.map((c) => c.clues.length));
   return (

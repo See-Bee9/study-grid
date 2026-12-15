@@ -48,7 +48,7 @@ export default function EditBoardPage() {
     try {
       const body = { title, subject, isShared, content: cleaned };
       const saved = isNew ? await api<Board>("/boards", { method: "POST", body }) : await api<Board>(`/boards/${id}`, { method: "PUT", body });
-      router.push(`/study/${saved.id}`);
+      router.push("/");
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -111,7 +111,7 @@ export default function EditBoardPage() {
         </div>
         <label style={{ display: "flex", gap: 8, alignItems: "center", fontWeight: 600 }}>
           <input type="checkbox" checked={isShared} onChange={(e) => setIsShared(e.target.checked)} style={{ width: "auto" }} />
-          Share with everyone who has access (students can study it on their own)
+          Share with the other teachers on this site
         </label>
       </div>
 

@@ -65,7 +65,7 @@ public class TeacherTools(AppDb db, RoomManager rooms, GameBroadcaster game, IHt
         [Description("Board title, e.g. \"Chapter 4: The Solar System\".")] string title,
         [Description("Categories with their clues.")] List<CategoryInput> categories,
         [Description("Subject, e.g. \"Science\". Optional.")] string? subject = null,
-        [Description("Share with every teacher and allow solo study by anyone with the link. Default false.")] bool shared = false)
+        [Description("Share with every teacher on the site. Default false.")] bool shared = false)
     {
         var me = Me;
         var content = ToContent(categories);
@@ -413,7 +413,6 @@ public class TeacherTools(AppDb db, RoomManager rooms, GameBroadcaster game, IHt
             name = c.Name,
             clues = c.Clues.Select((cl, i) => new { number = i + 1, points = cl.Points, prompt = cl.Prompt, answer = cl.Answer }),
         }),
-        studyLink = b.IsShared ? $"{options.BaseUrl()}/study/{b.Id}" : null,
     };
 
     private static string? Blank(string? s) => string.IsNullOrWhiteSpace(s) ? null : s.Trim();

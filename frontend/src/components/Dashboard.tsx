@@ -5,23 +5,22 @@ import { useCallback, useEffect, useState } from "react";
 import { api, ApiError, type BoardSummary, type Me } from "@/lib/api";
 import { BRAND } from "@/lib/brand";
 
-/** Home page. Students (no account) see the join button and shared boards to study; teachers also manage boards. */
+/** Home page. Students (no account) see only the join button; teachers manage and run their boards. */
 export default function Dashboard({ signedIn }: { signedIn: boolean }) {
   const [me, setMe] = useState<Me | null>(null);
   const [boards, setBoards] = useState<BoardSummary[] | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const load = useCallback(async () => {
+    if (!signedIn) return;
     try {
-      if (signedIn) {
-        try { setMe(await api<Me>("/me")); }
-        catch (e) {
-          if (!(e instanceof ApiError && e.status === 401)) throw e;
-          // Session ended (password reset or account turned off): clear the cookie via the logout route.
-          // eslint-disable-next-line @next/next/no-location-assign-relative-destination
-          window.location.href = "/logout";
-          return;
-        }
+      try { setMe(await api<Me>("/me")); }
+      catch (e) {
+        if (!(e instanceof ApiError && e.status === 401)) throw e;
+        // Session ended (password reset or account turned off): clear the cookie via the logout route.
+        // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+        window.location.href = "/logout";
+        return;
       }
       setBoards(await api<BoardSummary[]>("/boards"));
     } catch (e) {
@@ -46,14 +45,14 @@ export default function Dashboard({ signedIn }: { signedIn: boolean }) {
           </p>
         </section>
       )}
-
+      {signedIn && <>
       <div className="row" style={{ justifyContent: "space-between" }}>
-        <h2 style={{ margin: 0 }}>{isTeacher ? "Game boards" : "Study on your own"}</h2>
+        <h2 style={{ margin: 0 }}>Game boards</h2>
         {isTeacher && <Link className="btn" href="/boards/new">+ New board</Link>}
       </div>
       {error && <p className="error">{error}</p>}
       {!boards && !error && <p className="muted">Loading…</p>}
-      {boards?.length === 0 && <p className="muted">{isTeacher ? "No boards yet. Create one to get started." : "No boards have been shared yet."}</p>}
+      {boards?.length === 0 && <p className="muted">No boards yet. Create one to get started.</p>}
       <div className="cards">
         {boards?.map((b) => (
           <div key={b.id} className="card stack" style={{ gap: 10 }}>
@@ -66,13 +65,13 @@ export default function Dashboard({ signedIn }: { signedIn: boolean }) {
               </div>
             </div>
             <div className="row">
-              <Link className="btn small" href={`/study/${b.id}`}>Study solo</Link>
-              {isTeacher && <Link className="btn small secondary" href={`/host/${b.id}`}>Run a class game</Link>}
+              {isTeacher && <Link className="btn small" href={`/host/${b.id}`}>Run a class game</Link>}
               {(b.isMine || me?.role === "admin") && <Link className="btn small ghost" href={`/boards/${b.id}`}>Edit</Link>}
             </div>
           </div>
         ))}
       </div>
+      </>}
     </div>
   );
 }
