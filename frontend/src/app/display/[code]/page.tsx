@@ -50,7 +50,7 @@ export default function DisplayPage() {
           </div>
           {view.phase === "waiting" ? (
             <div className="stage">
-              <div className="who">Join at <b>{view.joinUrl}</b> with code</div>
+              <div className="join-url" style={{ fontSize: `min(9vw, ${(92 / (view.joinUrl.length * 0.6)).toFixed(2)}vw)` }}>{view.joinUrl}</div>
               <div className="code">{showCode(view.code)}</div>
               <div className="who">{view.waiting} {view.waiting === 1 ? "student" : "students"} in</div>
             </div>

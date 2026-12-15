@@ -89,6 +89,7 @@ h3 { font-size: 1.05rem; font-weight: 700; }
 }
 .btn.icon-btn:last-child[data-hint]::after { left: auto; right: 0; transform: none; }
 .btn.icon-btn.hint-start[data-hint]::after { left: 0; right: auto; transform: none; }
+.btn.icon-btn, .btn.icon-btn:hover:not(:disabled), .btn.icon-btn:active:not(:disabled) { box-shadow: none; transform: none; }
 .btn.icon-btn:hover::after, .btn.icon-btn:focus-visible::after { opacity: 1; }
 .btn.bad { background: var(--bad); }
 .btn.bad:hover { background: var(--bad-dark); }
@@ -267,6 +268,7 @@ code { background: #f1f5f9; padding: 2px 6px; border-radius: 6px; font-size: .9e
 .display .stage .answer { color: var(--gold); font-size: clamp(1.6rem, 4vw, 3.8rem); font-weight: 800; }
 .display .stage .who { font-size: clamp(1rem, 2.2vw, 2rem); font-weight: 700; color: #bfdbfe; }
 .display .stage .who b { color: #fff; }
+.display .stage .join-url { color: #fff; font-weight: 800; line-height: 1; white-space: nowrap; max-width: 96vw; }
 .display .stage .code { color: var(--gold); font-size: clamp(3rem, 10vw, 9rem); font-weight: 800; letter-spacing: .12em; line-height: 1; }
 .display .corner { position: absolute; right: 1.2vw; bottom: 1.2vh; display: flex; gap: 8px; opacity: .25; transition: opacity .2s; }
 .display .corner:hover { opacity: 1; }
