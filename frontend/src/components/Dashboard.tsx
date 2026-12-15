@@ -38,7 +38,6 @@ export default function Dashboard({ signedIn }: { signedIn: boolean }) {
     <div className="stack" style={{ gap: 24 }}>
       {!signedIn && (
         <section className="hero" style={{ paddingBottom: 16 }}>
-          <div className="brand-mark">SG</div>
           <h1>{BRAND.name}</h1>
           <p>{BRAND.tagline}</p>
           <Link className="btn" href="/join" style={{ fontSize: "1.1rem", padding: "14px 28px" }}>Join a class game</Link>

@@ -126,18 +126,20 @@ export default function EditBoardPage() {
 
       {content.categories.map((cat, ci) => (
         <div key={ci} className="card stack">
-          <div className="row">
-            <input value={cat.name} onChange={(e) => update((c) => { c.categories[ci].name = e.target.value; })} style={{ fontWeight: 800, flex: 1 }} />
+          <div className="cat-head">
+            <span className="num">{ci + 1}</span>
+            <input value={cat.name} aria-label="Category name" onChange={(e) => update((c) => { c.categories[ci].name = e.target.value; })} />
             <button className="btn small ghost" onClick={() => update((c) => { c.categories.splice(ci, 1); })}>Remove category</button>
           </div>
-          {cat.clues.map((cl, i) => (
-            <div key={i} className="row" style={{ alignItems: "flex-start" }}>
-              <input type="number" value={cl.points} onChange={(e) => update((c) => { c.categories[ci].clues[i].points = Number(e.target.value); })} style={{ width: 90 }} />
-              <input value={cl.prompt} onChange={(e) => update((c) => { c.categories[ci].clues[i].prompt = e.target.value; })} placeholder="Clue shown to players" style={{ flex: 3, minWidth: 200 }} />
-              <input value={cl.answer} onChange={(e) => update((c) => { c.categories[ci].clues[i].answer = e.target.value; })} placeholder="Answer" style={{ flex: 2, minWidth: 140 }} />
-              <button className="btn small ghost" onClick={() => update((c) => { c.categories[ci].clues.splice(i, 1); })}>×</button>
-            </div>
-          ))}
+          <div className="clue-grid">
+            <div className="head">Points</div><div className="head">Clue</div><div className="head answer-head">Answer</div><div />
+            {cat.clues.map((cl, i) => [
+              <input key={`p${i}`} type="number" aria-label="Points" value={cl.points} onChange={(e) => update((c) => { c.categories[ci].clues[i].points = Number(e.target.value); })} />,
+              <textarea key={`q${i}`} rows={1} aria-label="Clue" value={cl.prompt} onChange={(e) => update((c) => { c.categories[ci].clues[i].prompt = e.target.value; })} placeholder="Clue shown to players" />,
+              <textarea key={`a${i}`} rows={1} aria-label="Answer" className="answer-cell" value={cl.answer} onChange={(e) => update((c) => { c.categories[ci].clues[i].answer = e.target.value; })} placeholder="Answer" />,
+              <button key={`x${i}`} className="btn small ghost" title="Remove clue" style={{ height: 42 }} onClick={() => update((c) => { c.categories[ci].clues.splice(i, 1); })}>×</button>,
+            ])}
+          </div>
           <div><button className="btn small ghost" onClick={() => update((c) => {
             const clues = c.categories[ci].clues;
             clues.push({ points: (clues.at(-1)?.points ?? 0) + 100, prompt: "", answer: "" });
@@ -149,7 +151,7 @@ export default function EditBoardPage() {
         <button className="btn ghost" onClick={() => update((c) => { c.categories.push({ name: `Category ${c.categories.length + 1}`, clues: POINTS.map((points) => ({ points, prompt: "", answer: "" })) }); })}>+ Category</button>
       </div>
       {error && <p className="error">{error}</p>}
-      <div className="row">
+      <div className="save-bar">
         <button className="btn" onClick={save} disabled={saving}>{saving ? "Saving…" : "Save board"}</button>
         <button className="btn ghost" onClick={() => router.push("/")}>Cancel</button>
         {!isNew && <button className="btn bad" onClick={remove}>Delete</button>}

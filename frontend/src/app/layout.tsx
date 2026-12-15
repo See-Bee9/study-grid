@@ -20,6 +20,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
       <body>
         <ClientLogger />
         <header className="topbar">
+          <div className="topbar-inner">
           <Link href="/" className="brand">
             <span className="brand-mark">SG</span>
             {BRAND.name}
@@ -29,13 +30,16 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
             {user ? (
               <>
                 {user.role === "admin" && <Link href="/admin">Admin</Link>}
-                <Link href="/account">{user.name}</Link>
+                <Link href="/account" className="account" title="Your account and AI connections">
+                  <span className="avatar">{user.name.replace(/^(mrs?|ms|dr|mx)\.?\s+/i, "").charAt(0).toUpperCase()}</span>{user.name}
+                </Link>
                 <a href="/logout">Log out</a>
               </>
             ) : (
               <Link href="/login">Teacher login</Link>
             )}
           </nav>
+          </div>
         </header>
         <main>{children}</main>
         <footer className="footer">

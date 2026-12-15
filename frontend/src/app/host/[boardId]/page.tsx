@@ -81,18 +81,21 @@ export default function HostPage() {
 
   return (
     <div className="stack" style={{ gap: 16 }}>
-      <div className="row" style={{ justifyContent: "space-between" }}>
+      <div className="host-head">
         <div>
           <div className="eyebrow">Live class game</div>
-          <h1 style={{ margin: "4px 0 2px" }}>{state.boardTitle}</h1>
-          <span className="muted">Students join at <b>{joinUrl}</b> with code</span>{" "}
+          <h1 style={{ margin: "4px 0 0" }}>{state.boardTitle}</h1>
+        </div>
+        <div className="join-card">
+          <div className="where">Students join at<br /><b>{joinUrl}</b></div>
           <span className="room-code">{showCode(state.code)}</span>
         </div>
-        <div className="row">
-          <button className="btn small" title="Opens the board in its own window. Drag it to the projector; answers and scores stay here." onClick={openDisplay}>Open board window</button>
-          <button className="btn small secondary" title="A team with no device of its own. You score it by hand." onClick={() => call("AddTeam")}>Add a team</button>
-          <button className="btn small ghost" onClick={() => { if (confirm("End the game for everyone?")) call("EndGame"); }}>End game</button>
-        </div>
+      </div>
+      <div className="toolbar">
+        <button className="btn small" title="Opens the board in its own window. Drag it to the projector; answers and scores stay here." onClick={openDisplay}>Open board window</button>
+        <button className="btn small secondary" title="A team with no device of its own. You score it by hand." onClick={() => call("AddTeam")}>Add a team</button>
+        <span className="muted" style={{ fontSize: ".85rem", marginLeft: 4 }}>{state.remaining} clues left</span>
+        <button className="btn small ghost" style={{ marginLeft: "auto" }} onClick={() => { if (confirm("End the game for everyone?")) call("EndGame"); }}>End game</button>
       </div>
 
       {state.phase === "board" || !state.current ? (
@@ -121,8 +124,11 @@ export default function HostPage() {
         </div>
       )}
 
-      <div className="stack" style={{ gap: 8 }}>
-        <h3 style={{ margin: 0 }}>Players &amp; teams ({state.players.length})</h3>
+      <div className="card" style={{ padding: 20 }}>
+        <div className="section-head">
+          <h3>Players &amp; teams <span className="muted" style={{ fontWeight: 600 }}>({state.players.length})</span></h3>
+          <span className="muted" style={{ fontSize: ".8rem" }}>Only you see scores</span>
+        </div>
         {state.players.length === 0 && <p className="muted" style={{ margin: 0 }}>Waiting for players. Each student gets a random nickname when they join; nobody types a name. You can also add teams without devices and award points by hand.</p>}
         <div className="scoreboard">
           {ranked.map((p) => (
