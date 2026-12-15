@@ -58,10 +58,12 @@ export default function Dashboard({ signedIn }: { signedIn: boolean }) {
         {boards?.map((b) => (
           <div key={b.id} className="card stack" style={{ gap: 10 }}>
             <div>
-              <h3 style={{ marginBottom: 4 }}>{b.title}</h3>
+              <div className="row" style={{ gap: 8, alignItems: "baseline", flexWrap: "nowrap", marginBottom: 4 }}>
+                <h3 style={{ margin: 0 }}>{b.title}</h3>
+                {isTeacher && !b.isShared && <span className="pill">Private</span>}
+              </div>
               <div className="row" style={{ gap: 6 }}>
                 {b.subject && <span className="pill">{b.subject}</span>}
-                {isTeacher && !b.isShared && <span className="pill">Private</span>}
                 <span className="muted" style={{ fontSize: ".85rem" }}>{b.categories} categories{b.ownerName ? ` · ${b.ownerName}` : ""}</span>
               </div>
             </div>
