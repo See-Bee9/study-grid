@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import type { HubConnection } from "@microsoft/signalr";
 import BoardGrid from "@/components/BoardGrid";
 import { showCode } from "@/lib/code";
+import { displayChannel, toDisplayView } from "@/lib/display";
 import { createHub, hubErrorMessage, type RoomState } from "@/lib/hub";
 
 export default function HostPage() {
@@ -43,6 +44,21 @@ export default function HostPage() {
     return () => { cancelled = true; clearTimeout(timer); conn.stop(); };
   }, [boardId]);
 
+  // Keep the projector window (if open) in step with this screen.
+  useEffect(() => {
+    if (!state) return;
+    const ch = new BroadcastChannel(displayChannel(state.code));
+    const send = () => ch.postMessage({ type: "view", view: toDisplayView(state, `${window.location.host}/join`, ended) });
+    send();
+    ch.onmessage = (e: MessageEvent<{ type: string }>) => { if (e.data?.type === "hello") send(); };
+    return () => ch.close();
+  }, [state, ended]);
+
+  const openDisplay = () => {
+    if (!state) return;
+    window.open(`/display/${state.code}`, `sg-display-${state.code}`, "popup,width=1280,height=760");
+  };
+
   const call = (method: string, ...args: unknown[]) =>
     hub.current?.invoke(method, state?.code, ...args).catch((e) => setError(hubErrorMessage(e)));
 
@@ -73,6 +89,7 @@ export default function HostPage() {
           <span className="room-code">{showCode(state.code)}</span>
         </div>
         <div className="row">
+          <button className="btn small" title="Opens the board in its own window. Drag it to the projector; answers and scores stay here." onClick={openDisplay}>Open board window</button>
           <button className="btn small secondary" title="A team with no device of its own. You score it by hand." onClick={() => call("AddTeam")}>Add a team</button>
           <button className="btn small ghost" onClick={() => { if (confirm("End the game for everyone?")) call("EndGame"); }}>End game</button>
         </div>

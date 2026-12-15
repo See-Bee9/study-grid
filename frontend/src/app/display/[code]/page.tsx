@@ -1,0 +1,68 @@
+"use client";
+
+import { useParams } from "next/navigation";
+import { useEffect, useState } from "react";
+import BoardGrid from "@/components/BoardGrid";
+import { showCode } from "@/lib/code";
+import { displayChannel, type DisplayView } from "@/lib/display";
+
+/**
+ * The board for the classroom projector, opened from the host screen's "Open board window" button.
+ * It mirrors the host screen through a BroadcastChannel (same browser), shows no answers until they're
+ * revealed, and shows no scores.
+ */
+export default function DisplayPage() {
+  const { code } = useParams<{ code: string }>();
+  const [view, setView] = useState<DisplayView | null>(null);
+
+  useEffect(() => {
+    const ch = new BroadcastChannel(displayChannel(code.toUpperCase()));
+    ch.onmessage = (e: MessageEvent<{ type: string; view?: DisplayView }>) => {
+      if (e.data?.type === "view" && e.data.view) setView(e.data.view);
+    };
+    ch.postMessage({ type: "hello" }); // ask the host screen for the current state
+    document.title = "Study Grid board";
+    return () => ch.close();
+  }, [code]);
+
+  const fullScreen = () => {
+    if (document.fullscreenElement) document.exitFullscreen();
+    else document.documentElement.requestFullscreen().catch(() => {});
+  };
+
+  return (
+    <div className="display" onDoubleClick={fullScreen}>
+      {!view ? (
+        <div className="stage">
+          <div className="prompt" style={{ fontSize: "clamp(1.2rem, 2.5vw, 2rem)" }}>Waiting for the host screen…</div>
+          <div className="who">Keep the host screen open in the other window.</div>
+        </div>
+      ) : (
+        <>
+          <div className="bar">
+            <h1>{view.boardTitle}</h1>
+            {view.phase !== "ended" && (
+              <div className="join">Join at <span style={{ color: "#fff" }}>{view.joinUrl}</span><br />Code <b>{showCode(view.code)}</b></div>
+            )}
+          </div>
+          {view.phase === "ended" ? (
+            <div className="stage"><div className="prompt">Thanks for playing!</div></div>
+          ) : view.phase === "board" || !view.clue ? (
+            <BoardGrid categories={view.categories} />
+          ) : (
+            <div className="stage">
+              <div className="meta">{view.clue.category} · {view.clue.points}</div>
+              <div className="prompt">{view.clue.prompt}</div>
+              {view.clue.answer && <div className="answer">{view.clue.answer}</div>}
+              {view.answeredBy && <div className="who"><b>{view.answeredBy}</b> got it!</div>}
+              {view.buzzedFirst && <div className="who"><b>{view.buzzedFirst}</b> buzzed in first</div>}
+            </div>
+          )}
+        </>
+      )}
+      <div className="corner">
+        <button onClick={fullScreen}>Full screen</button>
+      </div>
+    </div>
+  );
+}

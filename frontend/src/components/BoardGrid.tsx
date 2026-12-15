@@ -5,7 +5,7 @@ type Props = {
   onPick?: (cat: number, clue: number) => void;
 };
 
-/** The category-by-points grid used by solo study and the host screen. */
+/** The category-by-points grid used by solo study, the host screen and the projector window. */
 export default function BoardGrid({ categories, onPick }: Props) {
   const rows = Math.max(0, ...categories.map((c) => c.clues.length));
   return (
@@ -17,7 +17,7 @@ export default function BoardGrid({ categories, onPick }: Props) {
           const clue = c.clues[ri];
           if (!clue) return <div key={`${ci}-${ri}`} className="empty" />;
           return (
-            <button key={`${ci}-${ri}`} className={`tile ${onPick ? "" : "readonly"}`} disabled={clue.used || !onPick} onClick={() => onPick?.(ci, ri)}>
+            <button key={`${ci}-${ri}`} className={`tile ${onPick ? "" : "readonly"} ${clue.used ? "used" : ""}`} disabled={clue.used || !onPick} onClick={() => onPick?.(ci, ri)}>
               {clue.points}
             </button>
           );
