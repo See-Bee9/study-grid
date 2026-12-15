@@ -164,7 +164,7 @@ export default function HostPage() {
             )}
           </div>
           <div className="row" style={{ justifyContent: "center" }}>
-            <button className="btn ghost" style={{ visibility: state.phase === "clue" ? "visible" : "hidden" }} onClick={() => call("Reveal")}>Reveal answer</button>
+            {state.phase === "clue" && <button className="btn ghost" onClick={() => call("Reveal")}>Reveal answer</button>}
             {state.answeredBy
               ? <button key="done" className="btn good shake" onClick={() => call("BackToBoard")}>Back to board</button>
               : <button className="btn secondary" onClick={() => call("BackToBoard")}>Back to board</button>}
