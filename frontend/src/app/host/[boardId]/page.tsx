@@ -50,7 +50,12 @@ export default function HostPage() {
     const ch = new BroadcastChannel(displayChannel(state.code));
     const send = () => ch.postMessage({ type: "view", view: toDisplayView(state, `${window.location.host}/join`, ended) });
     send();
-    ch.onmessage = (e: MessageEvent<{ type: string }>) => { if (e.data?.type === "hello") send(); };
+    ch.onmessage = (e: MessageEvent<{ type: string; cat?: number; clue?: number }>) => {
+      if (e.data?.type === "hello") send();
+      // A tile clicked in the projector window opens that clue here, exactly like clicking it on this screen.
+      if (e.data?.type === "pick" && state.phase === "board" && !ended)
+        hub.current?.invoke("OpenClue", state.code, e.data.cat, e.data.clue).catch((err) => setError(hubErrorMessage(err)));
+    };
     return () => ch.close();
   }, [state, ended]);
 
