@@ -144,14 +144,19 @@ public class GameHub(RoomManager rooms, Accounts accounts, AppDb db, GameBroadca
     }
 
     /// <summary>
-    /// Looks a game up by the code a student typed. Wrong codes are counted so a script can't hunt for
-    /// live games: a connection is dropped after a few misses, and an address that keeps missing waits.
+    /// Looks a game up by the code a student typed. Right and wrong codes are counted so a script can't
+    /// hunt for live games: a connection is dropped after a few misses, and an address that sends mostly
+    /// wrong codes waits (see CodeGuard).
     /// </summary>
     private Room FindRoomByCode(string code)
     {
         var address = Context.GetHttpContext()?.Connection.RemoteIpAddress?.ToString() ?? "unknown";
         if (guard.IsBlocked(address)) throw new HubException("Too many wrong codes. Wait a few minutes, then try again.");
-        if (rooms.Get(code) is { } room) return room;
+        if (rooms.Get(code) is { } room)
+        {
+            guard.RecordHit(address);
+            return room;
+        }
 
         guard.RecordMiss(address);
         var misses = Context.Items.TryGetValue("misses", out var m) ? (int)m! + 1 : 1;
