@@ -61,8 +61,8 @@ public static class ApiEndpoints
         {
             var me = await accounts.FromPrincipalAsync(ctx.User);
             var mine = me?.Sub ?? "";
-            var all = me?.IsAdmin() == true;
-            var list = await db.Boards.Where(b => b.IsShared || b.OwnerSub == mine || all)
+            // Each teacher sees only their own boards.
+            var list = await db.Boards.Where(b => b.OwnerSub == mine)
                 .OrderBy(b => b.Id).ToListAsync(); // oldest first
             return list.Select(b => new BoardSummary(b.Id, b.Title, b.Subject, b.OwnerName, b.IsShared,
                 b.OwnerSub == mine, b.GetContent().Categories.Count, b.UpdatedAt));

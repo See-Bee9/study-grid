@@ -23,7 +23,7 @@ export default function Dashboard({ signedIn }: { signedIn: boolean }) {
         return;
       }
       // Oldest first, so a new board joins the end instead of pushing the others around.
-      setBoards((await api<BoardSummary[]>("/boards")).sort((a, b) => a.id - b.id));
+      setBoards((await api<BoardSummary[]>("/boards")).filter((b) => b.isMine).sort((a, b) => a.id - b.id));
     } catch (e) {
       setError((e as Error).message);
     }
@@ -64,7 +64,7 @@ export default function Dashboard({ signedIn }: { signedIn: boolean }) {
               </div>
               <div className="row" style={{ gap: 6 }}>
                 {b.subject && <span className="pill">{b.subject}</span>}
-                <span className="muted" style={{ fontSize: ".85rem" }}>{b.categories} categories{b.ownerName ? ` · ${b.ownerName}` : ""}</span>
+                <span className="muted" style={{ fontSize: ".85rem" }}>{b.categories} categories</span>
               </div>
             </div>
             <div className="row">
