@@ -5,6 +5,17 @@ import { useCallback, useEffect, useState } from "react";
 import { api, ApiError, type BoardSummary, type Me } from "@/lib/api";
 import { BRAND } from "@/lib/brand";
 
+/**
+ * Three columns. A part-filled last row is balanced: one card sits in the middle column, two take the
+ * outer columns, so a short list doesn't hug the left edge.
+ */
+function lastRowSlot(i: number, n: number) {
+  const rest = n % 3;
+  if (rest === 0 || i < n - rest) return "";
+  if (rest === 1) return "slot-mid";
+  return i === n - 2 ? "slot-left" : "slot-right";
+}
+
 /** Home page. Students (no account) see only the join button; teachers manage and run their boards. */
 export default function Dashboard({ signedIn }: { signedIn: boolean }) {
   const [me, setMe] = useState<Me | null>(null);
@@ -53,9 +64,9 @@ export default function Dashboard({ signedIn }: { signedIn: boolean }) {
       {error && <p className="error">{error}</p>}
       {!boards && !error && <p className="muted">Loading…</p>}
       {boards?.length === 0 && <p className="muted">No boards yet. Create one to get started.</p>}
-      <div className="cards">
-        {boards?.map((b) => (
-          <div key={b.id} className="card stack" style={{ gap: 10 }}>
+      <div className="cards boards-grid">
+        {boards?.map((b, i) => (
+          <div key={b.id} className={`card stack ${lastRowSlot(i, boards.length)}`} style={{ gap: 10 }}>
             <div>
               <h3 style={{ marginBottom: 4 }}>{b.title}</h3>
               <div className="row" style={{ gap: 6 }}>

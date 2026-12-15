@@ -98,6 +98,14 @@ body:has(.boards-panel) .footer, body:has(.boards-panel) .topbar { border-color:
 .boards-panel .card { border-radius: 0; background: #e8ecf2; border-color: transparent; box-shadow: 0 6px 18px rgba(2,6,23,.25); color: var(--ink, #0f172a); }
 .boards-panel .card .btn.ghost { background: transparent; border-color: #cbd5e1; }
 .boards-panel > .row .btn { background: var(--gold); color: var(--blue-deep); }
+.cards.boards-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.boards-grid .slot-mid { grid-column: 2; }
+.boards-grid .slot-left { grid-column: 1; }
+.boards-grid .slot-right { grid-column: 3; }
+@media (max-width: 900px) {
+  .cards.boards-grid { grid-template-columns: 1fr; }
+  .boards-grid .slot-mid, .boards-grid .slot-left, .boards-grid .slot-right { grid-column: auto; }
+}
 .cards { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 16px; }
 .muted { color: var(--muted); }
 .error { color: var(--bad-dark); font-weight: 600; }
