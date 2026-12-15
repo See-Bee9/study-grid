@@ -64,9 +64,6 @@ export default function HostPage() {
     window.open(`/display/${state.code}`, `sg-display-${state.code}`, "popup,width=1280,height=760");
   };
 
-  // A short tap on phones and tablets that support it (Android Chrome); laptops and iPhones ignore it.
-  const buzz = () => { try { navigator.vibrate?.(40); } catch { /* not supported */ } };
-
   const call = (method: string, ...args: unknown[]) =>
     hub.current?.invoke(method, state?.code, ...args).catch((e) => setError(hubErrorMessage(e)));
 
@@ -119,7 +116,7 @@ export default function HostPage() {
             <div className="stack" style={{ alignItems: "center" }}>
               <div style={{ fontSize: "1.3rem", fontWeight: 800 }}><span style={{ color: "var(--gold)" }}>{byId[state.buzzQueue[0]]?.name}</span> buzzed in first</div>
               <div className="row">
-                <button className="btn good" onClick={() => { buzz(); call("Judge", state.buzzQueue[0], true); }}>Correct</button>
+                <button className="btn good" onClick={() => call("Judge", state.buzzQueue[0], true)}>Correct</button>
                 <button className="btn bad" onClick={() => call("Judge", state.buzzQueue[0], false)}>Incorrect</button>
               </div>
               {state.buzzQueue.length > 1 && <div className="host-note">Next: {state.buzzQueue.slice(1).map((id) => byId[id]?.name).join(", ")}</div>}
@@ -128,7 +125,7 @@ export default function HostPage() {
           <div className="row" style={{ justifyContent: "center" }}>
             {state.phase === "clue" && <button className="btn ghost" onClick={() => call("Reveal")}>Reveal answer</button>}
             {state.answeredBy
-              ? <button key="done" className="btn good pulse" onClick={() => call("BackToBoard")}>Back to board</button>
+              ? <button key="done" className="btn good shake" onClick={() => call("BackToBoard")}>Back to board</button>
               : <button className="btn secondary" onClick={() => call("BackToBoard")}>Back to board</button>}
           </div>
         </div>
