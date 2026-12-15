@@ -8,18 +8,22 @@ namespace StudyGrid.Api.Game;
 /// </summary>
 public static class Nicknames
 {
+    // Both lists are picked so that no word, and no pairing, hands a middle schooler a joke at a
+    // classmate's expense. Left out on purpose: words with a slang or crude meaning, words that sound
+    // like a drug or a meme, anything that could be turned into a comment on body size, loudness or how someone acts, and
+    // words that are also first names (a nickname must never look like a real name).
     private static readonly string[] Adjectives =
     [
-        "Amber", "Blue", "Bold", "Brave", "Bright", "Calm", "Clever", "Cosmic", "Crimson", "Daring",
-        "Eager", "Fancy", "Gentle", "Golden", "Green", "Happy", "Jolly", "Lucky", "Mighty", "Nimble",
-        "Purple", "Quick", "Quiet", "Royal", "Silver", "Snowy", "Speedy", "Sunny", "Swift", "Wise",
+        "Blue", "Bold", "Brave", "Bright", "Calm", "Cheerful", "Clever", "Cosmic", "Crimson", "Daring",
+        "Golden", "Green", "Happy", "Lucky", "Lunar", "Mighty", "Nimble", "Noble", "Purple", "Rapid",
+        "Royal", "Silver", "Solar", "Speedy", "Stellar", "Sunny", "Swift", "Turbo", "Wise", "Zesty",
     ];
 
     private static readonly string[] Animals =
     [
-        "Badger", "Bear", "Beaver", "Bison", "Cardinal", "Cheetah", "Dolphin", "Eagle", "Falcon", "Fox",
-        "Gecko", "Hawk", "Heron", "Jaguar", "Koala", "Lion", "Lynx", "Moose", "Otter", "Owl",
-        "Panda", "Panther", "Penguin", "Puffin", "Raven", "Robin", "Tiger", "Turtle", "Walrus", "Wolf",
+        "Badger", "Bear", "Bobcat", "Cardinal", "Coyote", "Dolphin", "Dragon", "Eagle", "Falcon", "Gecko",
+        "Jaguar", "Koala", "Lemur", "Leopard", "Lion", "Lynx", "Mustang", "Narwhal", "Osprey", "Otter",
+        "Owl", "Panda", "Panther", "Penguin", "Phoenix", "Shark", "Sparrow", "Tiger", "Wolf", "Zebra",
     ];
 
     /// <summary>A nickname no one in the room has yet (900 combinations; rooms hold 60 players).</summary>
