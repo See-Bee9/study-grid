@@ -72,7 +72,8 @@ $files = @($Archive, (Join-Path $Root 'deploy/droplet/activate.sh'))
 if ($Provision) { $files += Get-ChildItem (Join-Path $Root 'deploy/droplet') -File | ForEach-Object FullName }
 Invoke-Native 'Prepare remote staging' { ssh $HostAlias "mkdir -p $RemoteStaging" }
 Invoke-Native 'Upload with scp' { scp -q @files "${HostAlias}:$RemoteStaging/" }
-Invoke-Native 'Normalise line endings' { ssh $HostAlias "sed -i 's/\r$//' $RemoteStaging/*.sh" }
+# Every uploaded text file, not only *.sh: logrotate refuses a file with Windows line endings.
+Invoke-Native 'Normalise line endings' { ssh $HostAlias "find $RemoteStaging -maxdepth 1 -type f ! -name '*.tar.gz' -exec sed -i 's/\r$//' {} +" }
 if ($Provision) { Invoke-Native 'Provision droplet' { ssh $HostAlias "bash $RemoteStaging/provision.sh" } }
 Invoke-Native "Activate $Release" { ssh $HostAlias "bash $RemoteStaging/activate.sh $RemoteStaging/$(Split-Path $Archive -Leaf) $Release" }
 

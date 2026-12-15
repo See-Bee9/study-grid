@@ -1,0 +1,2 @@
+# Files that run on the Linux droplet keep Unix line endings, even in a Windows checkout.
+deploy/droplet/* text eol=lf
