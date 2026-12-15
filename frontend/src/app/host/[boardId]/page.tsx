@@ -111,9 +111,9 @@ export default function HostPage() {
         </div>
       </div>
       <div className="toolbar">
-        <button className="btn small board-window" title="Opens the board in its own window. Drag it to the projector; answers and scores stay here." onClick={openDisplay}>Open board window</button>
+        <button className="btn" title="Opens the board in its own window. Drag it to the projector; answers and scores stay here." onClick={openDisplay}>Open board window</button>
         <span className="muted" style={{ fontSize: ".85rem", marginLeft: 4 }}>{state.remaining} clues left</span>
-        <button className="btn small bad" style={{ marginLeft: "auto" }} onClick={() => { if (confirm("End the game for everyone?")) call("EndGame"); }}>End game</button>
+        <button className="btn bad" style={{ marginLeft: "auto" }} onClick={() => { if (confirm("End the game for everyone?")) call("EndGame"); }}>End game</button>
       </div>
 
       {/* One fixed-size box for the waiting room, the board and the clue, so the page never jumps during play. */}

@@ -67,6 +67,10 @@ h3 { font-size: 1.05rem; font-weight: 700; }
   background: var(--blue); color: #fff; cursor: pointer; text-decoration: none; transition: background .15s;
 }
 .btn:hover { background: var(--blue-dark); }
+/* Square buttons need a little depth to read as buttons: a darker bottom edge that presses in on click. */
+.btn { box-shadow: inset 0 -3px 0 rgba(0,0,0,.22), 0 1px 2px rgba(15,23,42,.15); transition: background .15s, transform .05s, box-shadow .05s; }
+.btn:active:not(:disabled) { transform: translateY(1px); box-shadow: inset 0 -1px 0 rgba(0,0,0,.22); }
+.btn.ghost, .btn.secondary { box-shadow: inset 0 -2px 0 rgba(15,23,42,.12), 0 1px 2px rgba(15,23,42,.08); }
 .btn:disabled { opacity: .5; cursor: not-allowed; }
 .btn:focus { outline: none; }
 .btn:focus-visible { outline: 3px solid rgba(37,99,235,.35); outline-offset: 2px; }
@@ -74,7 +78,6 @@ h3 { font-size: 1.05rem; font-weight: 700; }
 .btn.secondary:hover, .btn.ghost:hover { background: var(--bg); }
 .btn.good { background: var(--good); }
 .btn.good:hover { background: var(--good-dark); }
-.btn.board-window { color: var(--gold); border: 2px solid var(--gold); }
 .btn.bad { background: var(--bad); }
 .btn.bad:hover { background: var(--bad-dark); }
 .btn.small { padding: 6px 12px; font-size: .8rem; border-radius: 0; }
