@@ -1,0 +1,339 @@
+[
+ {
+  "title": "US History: Founding Era",
+  "subject": "Social Studies",
+  "isShared": true,
+  "content": {
+   "categories": [
+    {
+     "name": "Revolution",
+     "clues": [
+      {
+       "points": 100,
+       "prompt": "Year the Declaration of Independence was signed",
+       "answer": "1776"
+      },
+      {
+       "points": 200,
+       "prompt": "Battle that is called the turning point of the Revolution",
+       "answer": "Saratoga"
+      },
+      {
+       "points": 300,
+       "prompt": "Treaty that ended the war in 1783",
+       "answer": "Treaty of Paris"
+      },
+      {
+       "points": 400,
+       "prompt": "Commander of the Continental Army",
+       "answer": "George Washington"
+      },
+      {
+       "points": 500,
+       "prompt": "Where the British surrendered in 1781",
+       "answer": "Yorktown"
+      }
+     ]
+    },
+    {
+     "name": "Documents",
+     "clues": [
+      {
+       "points": 100,
+       "prompt": "The first ten amendments",
+       "answer": "Bill of Rights"
+      },
+      {
+       "points": 200,
+       "prompt": "First constitution of the US",
+       "answer": "Articles of Confederation"
+      },
+      {
+       "points": 300,
+       "prompt": "Main author of the Declaration",
+       "answer": "Thomas Jefferson"
+      },
+      {
+       "points": 400,
+       "prompt": "Essays written to support ratification",
+       "answer": "The Federalist Papers"
+      },
+      {
+       "points": 500,
+       "prompt": "City where the Constitution was written",
+       "answer": "Philadelphia"
+      }
+     ]
+    },
+    {
+     "name": "Government",
+     "clues": [
+      {
+       "points": 100,
+       "prompt": "Number of branches of government",
+       "answer": "Three"
+      },
+      {
+       "points": 200,
+       "prompt": "Branch that makes laws",
+       "answer": "Legislative"
+      },
+      {
+       "points": 300,
+       "prompt": "Number of senators per state",
+       "answer": "Two"
+      },
+      {
+       "points": 400,
+       "prompt": "Power of the president to reject a bill",
+       "answer": "Veto"
+      },
+      {
+       "points": 500,
+       "prompt": "Highest court in the country",
+       "answer": "Supreme Court"
+      }
+     ]
+    },
+    {
+     "name": "People",
+     "clues": [
+      {
+       "points": 100,
+       "prompt": "Wrote 'Common Sense'",
+       "answer": "Thomas Paine"
+      },
+      {
+       "points": 200,
+       "prompt": "Rode to warn that the British were coming",
+       "answer": "Paul Revere"
+      },
+      {
+       "points": 300,
+       "prompt": "Inventor and diplomat who went to France",
+       "answer": "Benjamin Franklin"
+      },
+      {
+       "points": 400,
+       "prompt": "First Secretary of the Treasury",
+       "answer": "Alexander Hamilton"
+      },
+      {
+       "points": 500,
+       "prompt": "Called the Father of the Constitution",
+       "answer": "James Madison"
+      }
+     ]
+    },
+    {
+     "name": "Places",
+     "clues": [
+      {
+       "points": 100,
+       "prompt": "Colony founded by William Penn",
+       "answer": "Pennsylvania"
+      },
+      {
+       "points": 200,
+       "prompt": "First permanent English settlement",
+       "answer": "Jamestown"
+      },
+      {
+       "points": 300,
+       "prompt": "Harbor where tea was dumped in 1773",
+       "answer": "Boston Harbor"
+      },
+      {
+       "points": 400,
+       "prompt": "Where the Continental Army spent a hard winter in 1777",
+       "answer": "Valley Forge"
+      },
+      {
+       "points": 500,
+       "prompt": "First capital of the US under the Constitution",
+       "answer": "New York City"
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "title": "Fractions & Decimals",
+  "subject": "Math",
+  "isShared": true,
+  "content": {
+   "categories": [
+    {
+     "name": "Fractions",
+     "clues": [
+      {
+       "points": 100,
+       "prompt": "1/2 + 1/4",
+       "answer": "3/4"
+      },
+      {
+       "points": 200,
+       "prompt": "Simplify 6/8",
+       "answer": "3/4"
+      },
+      {
+       "points": 300,
+       "prompt": "2/3 of 12",
+       "answer": "8"
+      },
+      {
+       "points": 400,
+       "prompt": "1/3 x 3/5",
+       "answer": "1/5"
+      }
+     ]
+    },
+    {
+     "name": "Decimals",
+     "clues": [
+      {
+       "points": 100,
+       "prompt": "0.5 as a fraction",
+       "answer": "1/2"
+      },
+      {
+       "points": 200,
+       "prompt": "0.25 + 0.5",
+       "answer": "0.75"
+      },
+      {
+       "points": 300,
+       "prompt": "3.2 x 10",
+       "answer": "32"
+      },
+      {
+       "points": 400,
+       "prompt": "1.2 ÷ 0.4",
+       "answer": "3"
+      }
+     ]
+    },
+    {
+     "name": "Percents",
+     "clues": [
+      {
+       "points": 100,
+       "prompt": "50% of 80",
+       "answer": "40"
+      },
+      {
+       "points": 200,
+       "prompt": "1/4 as a percent",
+       "answer": "25%"
+      },
+      {
+       "points": 300,
+       "prompt": "10% of 250",
+       "answer": "25"
+      },
+      {
+       "points": 400,
+       "prompt": "0.07 as a percent",
+       "answer": "7%"
+      }
+     ]
+    },
+    {
+     "name": "Word problems",
+     "clues": [
+      {
+       "points": 100,
+       "prompt": "Half a pizza split between 2 people: how much each?",
+       "answer": "1/4"
+      },
+      {
+       "points": 200,
+       "prompt": "A $20 shirt is 25% off. Sale price?",
+       "answer": "$15"
+      },
+      {
+       "points": 300,
+       "prompt": "3 bags of 1.5 lb each. Total weight?",
+       "answer": "4.5 lb"
+      },
+      {
+       "points": 400,
+       "prompt": "Ran 2/5 of a 10 km race. How far?",
+       "answer": "4 km"
+      }
+     ]
+    }
+   ]
+  }
+ },
+ {
+  "title": "Spanish Vocabulary 1",
+  "subject": "World Languages",
+  "isShared": false,
+  "content": {
+   "categories": [
+    {
+     "name": "Colors",
+     "clues": [
+      {
+       "points": 100,
+       "prompt": "Rojo",
+       "answer": "Red"
+      },
+      {
+       "points": 200,
+       "prompt": "Azul",
+       "answer": "Blue"
+      },
+      {
+       "points": 300,
+       "prompt": "Verde",
+       "answer": "Green"
+      }
+     ]
+    },
+    {
+     "name": "Numbers",
+     "clues": [
+      {
+       "points": 100,
+       "prompt": "Cinco",
+       "answer": "Five"
+      },
+      {
+       "points": 200,
+       "prompt": "Diez",
+       "answer": "Ten"
+      },
+      {
+       "points": 300,
+       "prompt": "Veinte",
+       "answer": "Twenty"
+      }
+     ]
+    },
+    {
+     "name": "Greetings",
+     "clues": [
+      {
+       "points": 100,
+       "prompt": "Hola",
+       "answer": "Hello"
+      },
+      {
+       "points": 200,
+       "prompt": "Buenos días",
+       "answer": "Good morning"
+      },
+      {
+       "points": 300,
+       "prompt": "Hasta luego",
+       "answer": "See you later"
+      }
+     ]
+    }
+   ]
+  }
+ }
+]
