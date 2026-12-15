@@ -84,7 +84,10 @@ h3 { font-size: 1.05rem; font-weight: 700; }
 /* ---- Cards and text ---- */
 .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius); padding: 24px; box-shadow: 0 1px 2px rgba(15,23,42,.05); }
 .card.narrow { max-width: 448px; margin: 40px auto; padding: 32px; }
-.boards-panel { background: var(--blue-deep); color: #fff; border-radius: var(--radius); padding: 28px; display: flex; flex-direction: column; gap: 20px; }
+/* The game boards page paints the whole area between header and footer blue (full width, not just the content column). */
+body:has(.boards-panel) main { background: var(--blue-deep); box-shadow: 0 0 0 100vmax var(--blue-deep); clip-path: inset(0 -100vmax); }
+body:has(.boards-panel) .footer { border-top-color: transparent; }
+.boards-panel { color: #fff; display: flex; flex-direction: column; gap: 20px; }
 .boards-panel > .row h2 { color: #fff; }
 .boards-panel > .muted, .boards-panel > .error { color: #bfdbfe; margin: 0; }
 .boards-panel .card { border-color: transparent; box-shadow: 0 6px 18px rgba(2,6,23,.25); color: var(--ink, #0f172a); }
