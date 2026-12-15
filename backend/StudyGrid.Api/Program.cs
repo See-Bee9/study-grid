@@ -42,14 +42,24 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
         };
         o.Events = new JwtBearerEvents
         {
-            // SignalR sends the token on the query string for WebSockets.
+            // SignalR sends the token on the query string for WebSockets. Only the two-minute hub token is
+            // taken from there (see OnTokenValidated): a session token never belongs in an address.
             OnMessageReceived = ctx =>
             {
                 // /mcp has its own tokens (see OAuth.UseMcpAuth).
                 if (ctx.HttpContext.Request.Path.StartsWithSegments("/mcp")) { ctx.NoResult(); return Task.CompletedTask; }
                 var token = ctx.Request.Query["access_token"];
                 if (!string.IsNullOrEmpty(token) && ctx.HttpContext.Request.Path.StartsWithSegments("/hubs"))
+                {
                     ctx.Token = token;
+                    ctx.HttpContext.Items["TokenFromQuery"] = true;
+                }
+                return Task.CompletedTask;
+            },
+            OnTokenValidated = ctx =>
+            {
+                if (ctx.HttpContext.Items.ContainsKey("TokenFromQuery") && ctx.Principal?.FindFirst("use")?.Value != Accounts.HubUse)
+                    ctx.Fail("Only a live-game token may be sent in the address.");
                 return Task.CompletedTask;
             },
         };

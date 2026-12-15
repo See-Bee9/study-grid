@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { API_URL, clientIp, setSession } from "@/lib/session";
+import { API_URL, clientIp, fromThisSite, setSession } from "@/lib/session";
 
 const target = (token: string) => `${API_URL}/api/auth/invite/${encodeURIComponent(token)}`;
 
@@ -13,6 +13,7 @@ export async function GET(req: NextRequest, ctx: { params: Promise<{ token: stri
 /** Uses the invite (creates the account or sets the new password) and signs the teacher in. */
 export async function POST(req: NextRequest, ctx: { params: Promise<{ token: string }> }) {
   const { token } = await ctx.params;
+  if (!fromThisSite(req.headers)) return NextResponse.json({ error: "cross_site" }, { status: 403 });
   const res = await fetch(target(token), {
     method: "POST",
     headers: { "Content-Type": "application/json", "X-Forwarded-For": clientIp(req.headers) },

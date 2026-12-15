@@ -58,6 +58,30 @@ public class Accounts(AppDb db, AuthOptions options, ILogger<Accounts> log)
         });
     }
 
+    /// <summary>
+    /// A token that only opens the live-game connection and lasts two minutes. The host screen's script
+    /// asks for one each time it connects, so the session token itself never leaves the httpOnly cookie.
+    /// </summary>
+    public string IssueHubToken(AppUser u)
+    {
+        var handler = new JsonWebTokenHandler();
+        return handler.CreateToken(new SecurityTokenDescriptor
+        {
+            Issuer = AuthOptions.Issuer,
+            Audience = AuthOptions.Issuer,
+            Expires = DateTime.UtcNow + HubTokenLife,
+            Subject = new ClaimsIdentity([
+                new Claim("sub", u.Sub),
+                new Claim("sv", u.SessionVersion.ToString()),
+                new Claim("use", HubUse),
+            ]),
+            SigningCredentials = new SigningCredentials(options.Key(), SecurityAlgorithms.HmacSha256),
+        });
+    }
+
+    public const string HubUse = "hub";
+    public static readonly TimeSpan HubTokenLife = TimeSpan.FromMinutes(2);
+
     public async Task<LoginResult> LoginAsync(string? username, string? password)
     {
         var name = Normalize(username);
@@ -95,10 +119,12 @@ public class Accounts(AppDb db, AuthOptions options, ILogger<Accounts> log)
     }
 
     /// <summary>The signed-in account behind a validated token, or null if it was disabled or its sessions were ended.</summary>
-    public async Task<AppUser?> FromPrincipalAsync(ClaimsPrincipal p)
+    /// <param name="forHub">True only for the live-game connection, the one place a hub token is accepted.</param>
+    public async Task<AppUser?> FromPrincipalAsync(ClaimsPrincipal p, bool forHub = false)
     {
         var sub = p.FindFirstValue("sub");
         if (sub is null) return null;
+        if (!forHub && p.FindFirstValue("use") is not null) return null; // a hub token is no use anywhere else
         var user = await db.Users.FirstOrDefaultAsync(u => u.Sub == sub);
         if (user is null || user.Disabled || p.FindFirstValue("sv") != user.SessionVersion.ToString()) return null;
         return user;

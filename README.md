@@ -16,7 +16,7 @@ A classroom review game: a grid of categories and point values where players pic
 | `backend/StudyGrid.Api` | ASP.NET Core (.NET 10) minimal API, EF Core + SQLite, SignalR for live games, teacher accounts (PBKDF2 password hashes, HMAC-signed session tokens) |
 | `frontend` | Next.js 16 (App Router, React 19), `@microsoft/signalr` |
 
-The teacher's session token lives in an httpOnly cookie. Next.js route `/api/backend/*` forwards calls to the .NET API with it; the host screen gets it from `/api/token` to open its SignalR connection. Accounts lock for 15 minutes after 5 wrong passwords, and sign-in is rate limited per IP.
+The teacher's session token lives in an httpOnly cookie. Next.js route `/api/backend/*` forwards calls to the .NET API with it; the host screen gets a two-minute, live-game-only token from `/api/token` to open its SignalR connection. Accounts lock for 15 minutes after 5 wrong passwords, and sign-in is rate limited per IP.
 
 ## Run locally
 
