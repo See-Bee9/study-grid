@@ -27,6 +27,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
           </Link>
           <nav className="user">
             <Link href="/join">Join a game</Link>
+            <Link href="/about">About</Link>
             {user ? (
               <>
                 {user.role === "admin" && <Link href="/admin">Admin</Link>}
