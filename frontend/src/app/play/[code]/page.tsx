@@ -4,10 +4,9 @@ import { useParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import type { HubConnection } from "@microsoft/signalr";
 import { cleanCode, showCode } from "@/lib/code";
-import { teamColor } from "@/lib/teams";
 import {
   applyStudentEvent, createHub, hubErrorMessage, STUDENT_EVENTS,
-  type StudentFinal, type StudentState, type StudentTeam,
+  type StudentFinal, type StudentState,
 } from "@/lib/hub";
 
 type Joined = { playerId: string; key: string; name: string };
@@ -41,7 +40,7 @@ export default function PlayPage() {
         setState(applyStudentEvent(s, method, e));
       });
     }
-    conn.on("team", (t: StudentTeam) => { const s = stateRef.current; if (s) setState({ ...s, team: t }); });
+    conn.on("score", (e: { score: number }) => { const s = stateRef.current; if (s) setState({ ...s, me: { ...s.me, score: e.score } }); });
     conn.on("removed", () => { setRemoved(true); localStorage.removeItem(storageKey); });
     conn.on("over", (f: StudentFinal) => { setFinal(f); localStorage.removeItem(storageKey); });
 
@@ -101,9 +100,7 @@ export default function PlayPage() {
     return (
       <div className="card narrow stack" style={{ textAlign: "center" }}>
         <h1>Game over</h1>
-        {final.team && (
-          <p style={{ fontSize: "1.3rem" }}>{final.team} finished #{final.place} with <b>{final.score}</b> points.</p>
-        )}
+        <p style={{ fontSize: "1.3rem" }}>You finished #{final.place} of {final.of} with <b>{final.score}</b> points.</p>
       </div>
     );
   }
@@ -121,27 +118,21 @@ export default function PlayPage() {
     return <p className="muted">Joining game {showCode(code)}…</p>;
   }
 
-  // The team buzzes, gets locked out and scores as one.
-  const { me, team } = state;
-  const side = team?.id ?? me.id;
-  const color = team ? teamColor(team.index) : undefined;
-  const inQueue = state.buzz.order.findIndex((b) => b.team === side);
-  const locked = state.buzz.lockedOut.includes(side);
-  const teammateBuzzed = team && inQueue >= 0 && state.buzz.order[inQueue].by !== me.id;
+  const { me } = state;
+  const inQueue = state.buzz.order.indexOf(me.id);
+  const locked = state.buzz.lockedOut.includes(me.id);
   const canBuzz = state.phase === "clue" && !locked && inQueue < 0;
 
   // The buzzer shows its state in its own face, like the mockups: ready, first, in line, or locked.
   let face = { cls: "locked", big: "Locked", small: "Wait for the clue" };
   if (!state.started) face = { cls: "locked", big: "Waiting", small: "Your teacher will start soon" };
   else if (state.phase === "clue") {
-    if (inQueue === 0) face = teammateBuzzed
-      ? { cls: "first", big: "Team's 1st!", small: "Your teammate answers" }
-      : { cls: "first", big: "You're 1st!", small: "Answer out loud" };
-    else if (inQueue > 0) face = { cls: "queued", big: `#${inQueue + 1} in line`, small: team ? "Your team is in line" : "Hang tight" };
+    if (inQueue === 0) face = { cls: "first", big: "You're 1st!", small: "Answer out loud" };
+    else if (inQueue > 0) face = { cls: "queued", big: `#${inQueue + 1} in line`, small: "Hang tight" };
     else if (locked) face = { cls: "locked", big: "Locked", small: "Out for this clue" };
     else face = { cls: "", big: "BUZZ IN", small: "Tap or press Space" };
   } else if (state.phase === "reveal") {
-    face = state.answeredBy === side
+    face = state.answeredBy === me.id
       ? { cls: "first", big: "Correct!", small: "Points added" }
       : { cls: "locked", big: "Answer shown", small: "Next clue soon" };
   }
@@ -152,14 +143,12 @@ export default function PlayPage() {
         <div>
           <div className="muted" style={{ fontSize: ".75rem", fontWeight: 600 }}>Game {showCode(state.code)}</div>
           <div className="muted" style={{ fontSize: ".75rem", fontWeight: 600 }}>You are</div>
-          <div style={{ fontWeight: 700 }}>{me.name}{team && <span className="muted"> on <b style={{ color }}>{team.name}</b></span>}</div>
+          <div style={{ fontWeight: 700 }}>{me.name}</div>
         </div>
-        {team && (
-          <div style={{ textAlign: "right" }}>
-            <div className="muted" style={{ fontSize: ".75rem", fontWeight: 600 }}>Team score</div>
-            <div className="pts">{team.score}</div>
-          </div>
-        )}
+        <div style={{ textAlign: "right" }}>
+          <div className="muted" style={{ fontSize: ".75rem", fontWeight: 600 }}>Score</div>
+          <div className="pts">{me.score}</div>
+        </div>
       </div>
 
       {state.clue && state.phase !== "board" ? (
@@ -173,13 +162,8 @@ export default function PlayPage() {
           <h2 style={{ marginBottom: 4 }}>You&apos;re in as {me.name}</h2>
           <p className="muted" style={{ marginTop: 0 }}>
             That&apos;s your nickname for this game.{" "}
-            {!state.started
-              ? "Waiting for your teacher to start. You'll be put on a team when the game begins."
-              : <>{team && <>You&apos;re on <b style={{ color }}>{team.name}</b>. </>}Waiting for your teacher to pick a clue.</>}
+            {!state.started ? "Waiting for your teacher to start." : "Waiting for your teacher to pick a clue."}
           </p>
-          <div className="row" style={{ justifyContent: "center", gap: 8 }}>
-            {(team ? team.members : [me.name]).map((n) => <span key={n} className={`chip ${n === me.name ? "me" : ""}`}>{n}</span>)}
-          </div>
         </div>
       )}
 

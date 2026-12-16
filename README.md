@@ -2,7 +2,7 @@
 
 A classroom review game: a grid of categories and point values where players pick a square, see a clue, and give the answer. Built for [jmsgameguides.net](https://jmsgameguides.net).
 
-- **Class game:** the teacher hosts a board from their laptop. Students join on their own laptops with a short game code, are given a random nickname (nobody types a name), see each clue on their screen, and buzz in. The teacher marks answers correct or incorrect. Students wait in a waiting room until the teacher presses Start game; then everyone is shuffled onto the teams (late joiners go to the smallest team). The teacher picks how many teams in the waiting room: 3 by default, anywhere from 2 to 12, or one team per laptop. A buzz counts for the team, and points go to the team.
+- **Class game:** the teacher hosts a board from their laptop. Students join on their own laptops with a short game code, are given a random nickname (nobody types a name), see each clue on their screen, and buzz in. The teacher marks answers correct or incorrect. Students wait in a waiting room until the teacher presses Start game. Every laptop is its own seat: it buzzes, gets locked out and scores on its own, under its random nickname. Laptops can join after the start too.
 - **No student accounts:** students never sign in and the site stores nothing about them. Teachers have accounts created from **invite links**: the site admin makes a link on the admin page, emails it to the teacher by hand, and the teacher picks a username and password. Links work once and expire after 7 days. Forgotten passwords get a reset link the same way. No email service or outside login provider is involved.
 - **AI assistants (MCP):** teachers can connect Claude (or any MCP client) to build boards from their notes, import questions, and run a live game. See [Connect an AI assistant](#connect-an-ai-assistant-mcp).
 - **Board editor:** build boards by hand or paste four columns (`Category | Points | Clue | Answer`) straight from a spreadsheet.
@@ -47,7 +47,7 @@ cd backend/StudyGrid.Api.Tests
 dotnet test
 ```
 
-The tests start the real API in memory (with its own throwaway SQLite file) and drive live games through the real SignalR client: the host plus a few students. They check that students get small events in order with no gaps in the sequence numbers, that a student who reconnects gets a snapshot of where the game is, that no student message carries another team's score, another team's nicknames or an answer before it's revealed, and that a class joining and buzzing all at once drops nobody.
+The tests start the real API in memory (with its own throwaway SQLite file) and drive live games through the real SignalR client: the host plus a few students. They check that students get small events in order with no gaps in the sequence numbers, that a student who reconnects gets a snapshot of where the game is, that no student message carries another laptop's nickname or score, or an answer before it's revealed, and that a class joining and buzzing all at once drops nobody.
 
 ## Configuration
 

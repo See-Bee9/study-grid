@@ -30,13 +30,12 @@ export type RoomState = {
   boardTitle: string;
   phase: "board" | "clue" | "reveal";
   categories: { name: string; clues: { points: number; used: boolean }[] }[];
-  players: { id: string; name: string; score: number; isLocal: boolean; teamId: string | null; connected: boolean }[];
+  /** Every laptop in the game (a seat with its own buzzer and score), in the order they joined. */
+  players: { id: string; name: string; score: number; connected: boolean }[];
   current: null | { cat: number; clue: number; category: string; points: number; prompt: string; answer: string | null };
   /** False while students are in the waiting room. */
   started: boolean;
   buzzQueue: string[];
-  /** Team play: which student's buzz queued each team (team id → student id). */
-  buzzedBy: Record<string, string>;
   lockedOut: string[];
   answeredBy: string | null;
   remaining: number;
@@ -44,14 +43,14 @@ export type RoomState = {
 
 // ---------- Student side: small events instead of the whole game ----------
 
-export type StudentTeam = { id: string; name: string; index: number; score: number; members: string[] };
-export type StudentBuzz = { order: { team: string; by: string | null }[]; lockedOut: string[] };
+/** The buzz line as player ids, first to buzz first, and who is out for this clue. No nicknames. */
+export type StudentBuzz = { order: string[]; lockedOut: string[] };
 export type StudentClue = { category: string; points: number; prompt: string; answer: string | null };
 
 /**
- * One student's view of the game. The server sends it whole on join, rejoin, start and Resync ("snap"),
+ * One laptop's view of the game. The server sends it whole on join, rejoin, start and Resync ("snap"),
  * then keeps it current with class-wide events ("clue", "buzz", "reveal", "board", each with the next
- * sequence number) and events just for this student's team ("team").
+ * sequence number) and "score" when this laptop's own score changes.
  */
 export type StudentState = {
   seq: number;
@@ -59,18 +58,18 @@ export type StudentState = {
   boardTitle: string;
   started: boolean;
   phase: "board" | "clue" | "reveal";
-  me: { id: string; name: string };
-  team: StudentTeam | null;
+  me: { id: string; name: string; score: number };
   clue: StudentClue | null;
   buzz: StudentBuzz;
   answeredBy: string | null;
 };
 
-export type StudentFinal = { team: string | null; place: number; score: number };
+/** Game over: this laptop's place among `of` laptops. */
+export type StudentFinal = { place: number; score: number; of: number };
 
 const noBuzz: StudentBuzz = { order: [], lockedOut: [] };
 
-/** Applies a class-wide event to a student's state. Pure, so the page and the tests share it. */
+/** Applies a class-wide event to a student's state. */
 export function applyStudentEvent(s: StudentState, method: string, e: { seq: number; clue?: StudentClue; buzz?: StudentBuzz; answer?: string; answeredBy?: string | null }): StudentState {
   switch (method) {
     case "clue": return { ...s, seq: e.seq, phase: "clue", clue: e.clue!, buzz: noBuzz, answeredBy: null };

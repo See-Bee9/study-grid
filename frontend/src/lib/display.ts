@@ -16,7 +16,7 @@ export type DisplayView = {
   clue: null | { category: string; points: number; prompt: string; answer: string | null };
   buzzedFirst: string | null;
   answeredBy: string | null;
-  /** Only once the game has ended: teams (or players, in games without teams), highest score first. */
+  /** Only once the game has ended: the top ten laptops, highest score first. */
   scores: { name: string; score: number }[] | null;
 };
 
@@ -30,21 +30,22 @@ export function toDisplayView(s: RoomState, joinUrl: string, ended: boolean): Di
     boardTitle: s.boardTitle,
     joinUrl,
     phase: ended ? "ended" : !s.started ? "waiting" : s.phase,
-    waiting: s.players.filter((p) => !p.isLocal).length,
+    waiting: s.players.length,
     categories: s.categories,
     clue: s.current && s.phase !== "board"
       ? { category: s.current.category, points: s.current.points, prompt: s.current.prompt, answer: revealed ? s.current.answer : null }
       : null,
-    // Just the team (or player, in games without teams): no student nickname on the projector.
+    // The laptop's random nickname: the only name a laptop has.
     buzzedFirst: s.phase === "clue" && s.buzzQueue[0] ? name(s.buzzQueue[0]) : null,
     answeredBy: revealed ? name(s.answeredBy) : null,
     scores: ended ? finalScores(s) : null,
   };
 }
 
+/** The top laptops, highest score first (the projector has room for ten). */
 function finalScores(s: RoomState) {
-  const teams = s.players.filter((p) => p.isLocal);
-  return [...(teams.length ? teams : s.players)]
+  return [...s.players]
     .sort((a, b) => b.score - a.score)
+    .slice(0, 10)
     .map((p) => ({ name: p.name, score: p.score }));
 }

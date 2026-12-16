@@ -40,17 +40,14 @@ public class GameHub(RoomManager rooms, Accounts accounts, AppDb db, GameBroadca
         await Broadcast(room);
     }
 
-    /// <summary>In the waiting room: how many teams the students will be dealt onto.</summary>
-    public Task SetTeamCount(string code, int count) => HostAction(code, room => room.SetTeamCount(count));
-
-    /// <summary>Closes the waiting room and deals the students onto the teams.</summary>
+    /// <summary>Closes the waiting room and unlocks the board.</summary>
     public Task StartGame(string code) => HostAction(code, room => room.Start());
 
     public Task RemovePlayer(string code, string playerId) => HostAction(code, room => room.RemovePlayer(playerId));
 
     public Task OpenClue(string code, int cat, int clue) => HostAction(code, room => room.OpenClue(cat, clue));
 
-    /// <summary>Host marks a player's (or team's) response correct or incorrect.</summary>
+    /// <summary>Host marks a laptop's response correct or incorrect.</summary>
     public Task Judge(string code, string playerId, bool correct) => HostAction(code, room =>
     {
         if (room.Phase == Phase.Clue) room.Judge(playerId, correct);
@@ -94,12 +91,10 @@ public class GameHub(RoomManager rooms, Accounts accounts, AppDb db, GameBroadca
             p = string.IsNullOrEmpty(key) ? null : room.Players.FirstOrDefault(x => x.Key == key);
             // One player per connection: asking again gets the same player back, not a second one.
             p ??= room.Players.FirstOrDefault(x => x.ConnectionId == Context.ConnectionId);
-            var isNew = p is null;
             p ??= room.AddPlayer(NewKey());
             p.ConnectionId = Context.ConnectionId;
             room.LastActivity = DateTime.UtcNow;
             room.SendSnapshot(p);
-            if (isNew && p.TeamId is { } team) room.SendTeam(team); // a late joiner shows up on their teammates' screens
         }
         // Join the class group before anything else goes out, so no class-wide event slips past this student.
         await Groups.AddToGroupAsync(Context.ConnectionId, Room.StudentGroup(room.Code));

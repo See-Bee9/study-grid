@@ -91,7 +91,7 @@ public sealed class GameServer : WebApplicationFactory<Program>
 /// <summary>A connected browser: records every message it gets, raw, in order.</summary>
 public sealed class Client : IAsyncDisposable
 {
-    public static readonly string[] Methods = ["state", "ended", "snap", "clue", "buzz", "reveal", "board", "team", "removed", "over"];
+    public static readonly string[] Methods = ["state", "ended", "snap", "clue", "buzz", "reveal", "board", "score", "removed", "over"];
 
     public HubConnection Conn { get; }
     public ConcurrentQueue<(string Method, JsonElement Body)> Log { get; } = new();

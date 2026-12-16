@@ -25,13 +25,11 @@ public class StudentEventTests(GameServer server) : IClassFixture<GameServer>, I
 
         public Task Do(string method, params object?[] args) => Host.Conn.InvokeCoreAsync(method, [Code, .. args]);
 
-        public string TeamOf(Client s) => Students.Contains(s) ? Snap(s).GetProperty("team").GetProperty("id").GetString()! : throw new ArgumentException();
-
         public static JsonElement Snap(Client s) => s.Log.Last(x => x.Method == "snap").Body;
     }
 
-    /// <summary>A host, <paramref name="students"/> joined students, and (unless told not to) a started game with <paramref name="teams"/> teams.</summary>
-    private async Task<Game> NewGame(int students, int teams = 2, bool start = true)
+    /// <summary>A host and <paramref name="students"/> joined laptops; the game is started unless told not to be.</summary>
+    private async Task<Game> NewGame(int students, bool start = true)
     {
         var host = await server.ConnectAsync(asHost: true);
         var code = (await host.Conn.InvokeAsync<JsonElement>("CreateRoom", server.BoardId)).GetProperty("code").GetString()!;
@@ -43,7 +41,6 @@ public class StudentEventTests(GameServer server) : IClassFixture<GameServer>, I
             list.Add(s);
         }
         var game = new Game(host, code, list);
-        if (teams != 3) await game.Do("SetTeamCount", teams);
         if (start)
         {
             await game.Do("StartGame");
@@ -58,11 +55,14 @@ public class StudentEventTests(GameServer server) : IClassFixture<GameServer>, I
     private static List<(string Method, JsonElement Body)> ClassEvents(Client s) =>
         s.Log.SkipWhile(x => x.Method != "snap").Where(x => x.Method is "clue" or "buzz" or "reveal" or "board").ToList();
 
+    private static List<string?> Order(JsonElement buzzEvent) =>
+        buzzEvent.GetProperty("buzz").GetProperty("order").EnumerateArray().Select(x => x.GetString()).ToList();
+
     [Fact]
     public async Task Students_get_each_step_of_a_clue_as_a_small_event_in_order()
     {
-        await using var g = await NewGame(students: 4, teams: 2);
-        var (a, b) = (g.Students[0], g.Students.First(s => g.TeamOf(s) != g.TeamOf(g.Students[0])));
+        await using var g = await NewGame(students: 4);
+        var (a, b) = (g.Students[0], g.Students[1]);
         var start = Seq(Game.Snap(a));
 
         await g.Do("OpenClue", 0, 0);
@@ -72,82 +72,74 @@ public class StudentEventTests(GameServer server) : IClassFixture<GameServer>, I
 
         await a.Conn.InvokeAsync("Buzz", g.Code);
         await b.Conn.InvokeAsync("Buzz", g.Code);
-        var line = await b.WaitForAsync("buzz", e => e.GetProperty("buzz").GetProperty("order").GetArrayLength() == 2);
-        var order = line.GetProperty("buzz").GetProperty("order").EnumerateArray().ToList();
-        Assert.Equal(g.TeamOf(a), order[0].GetProperty("team").GetString());
-        Assert.Equal(a.PlayerId, order[0].GetProperty("by").GetString());
-        Assert.Equal(g.TeamOf(b), order[1].GetProperty("team").GetString());
+        await a.Conn.InvokeAsync("Buzz", g.Code); // a second press changes nothing
+        var line = await b.WaitForAsync("buzz", e => Order(e).Count == 2);
+        Assert.Equal([a.PlayerId, b.PlayerId], Order(line));
 
-        // Wrong answer: team A is locked out and drops out of the line.
-        await g.Do("Judge", g.TeamOf(a), false);
+        // Wrong answer: A is locked out and drops out of the line.
+        await g.Do("Judge", a.PlayerId, false);
         var locked = await b.WaitForAsync("buzz", e => e.GetProperty("buzz").GetProperty("lockedOut").GetArrayLength() == 1);
-        Assert.Equal(g.TeamOf(a), locked.GetProperty("buzz").GetProperty("lockedOut")[0].GetString());
+        Assert.Equal(a.PlayerId, locked.GetProperty("buzz").GetProperty("lockedOut")[0].GetString());
+        Assert.Equal([b.PlayerId], Order(locked));
 
-        // A locked-out team can't buzz again.
-        var before = a.Log.Count;
+        // A locked-out laptop can't buzz again.
         await a.Conn.InvokeAsync("Buzz", g.Code);
 
-        // Right answer for team B: B's members see the new team score, everyone sees the answer.
-        await g.Do("Judge", g.TeamOf(b), true);
+        // Right answer for B: B sees its new score, everyone sees the answer.
+        await g.Do("Judge", b.PlayerId, true);
         var reveal = await a.WaitForAsync("reveal");
         Assert.Equal(GameServer.Answer(0, 0), reveal.GetProperty("answer").GetString());
-        Assert.Equal(g.TeamOf(b), reveal.GetProperty("answeredBy").GetString());
-        var team = await b.WaitForAsync("team", t => t.GetProperty("score").GetInt32() == 100);
-        Assert.Equal(g.TeamOf(b), team.GetProperty("id").GetString());
+        Assert.Equal(b.PlayerId, reveal.GetProperty("answeredBy").GetString());
+        Assert.Equal(100, (await b.WaitForAsync("score")).GetProperty("score").GetInt32());
 
         await g.Do("BackToBoard");
         await a.WaitForAsync("board");
         await Client.Settle();
-        Assert.DoesNotContain(a.Log.Skip(before), x => x.Method == "buzz" && x.Body.GetProperty("buzz").GetProperty("order").EnumerateArray().Count(o => o.GetProperty("team").GetString() == g.TeamOf(a)) > 0);
 
-        // Every student saw the same class-wide events, numbered one after another with no gaps.
+        // Every laptop saw the same class-wide events, numbered one after another with no gaps.
         foreach (var s in g.Students)
         {
             var events = ClassEvents(s);
             Assert.Equal(["clue", "buzz", "buzz", "buzz", "reveal", "board"], events.Select(e => e.Method));
             Assert.Equal(Enumerable.Range(1, events.Count).Select(i => start + i), events.Select(e => Seq(e.Body)));
         }
-        // Team A's members never got a team update (their score didn't change).
-        Assert.DoesNotContain(a.Log.SkipWhile(x => x.Method != "snap"), x => x.Method == "team");
+        // Only B's score changed, so only B heard about a score.
+        Assert.Single(b.Log, x => x.Method == "score");
+        foreach (var s in g.Students.Where(s => s != b)) Assert.DoesNotContain(s.Log, x => x.Method == "score");
     }
 
     [Fact]
-    public async Task Students_never_receive_other_teams_or_hidden_answers()
+    public async Task Students_never_receive_other_laptops_names_scores_or_hidden_answers()
     {
-        await using var g = await NewGame(students: 6, teams: 3);
+        await using var g = await NewGame(students: 6);
         foreach (var (cat, clue) in new[] { (0, 0), (1, 1), (2, 2) })
         {
             await g.Do("OpenClue", cat, clue);
             foreach (var s in g.Students) await s.WaitForAsync("clue", e => e.GetProperty("clue").GetProperty("prompt").GetString() == $"PROMPT-{cat}-{clue}");
             foreach (var s in g.Students) await s.Conn.InvokeAsync("Buzz", g.Code);
-            await g.Do("Judge", g.TeamOf(g.Students[cat]), true);
-            await g.Do("AdjustScore", g.TeamOf(g.Students[(cat + 1) % 6]), 50);
+            await g.Do("Judge", g.Students[cat].PlayerId, true);
+            await g.Do("AdjustScore", g.Students[cat + 3].PlayerId, 50);
             await g.Do("BackToBoard");
         }
         await g.Do("OpenClue", 0, 1); // left open: its answer must not reach students
         await Client.Settle();
 
         var host = g.Host.LastState();
-        var players = host.GetProperty("players").EnumerateArray().ToList();
-        Assert.Equal(6 + 3, players.Count); // the host does get everyone
+        Assert.Equal(6, host.GetProperty("players").GetArrayLength()); // the host does get everyone
         Assert.Equal(GameServer.Answer(0, 1), host.GetProperty("current").GetProperty("answer").GetString());
 
         foreach (var s in g.Students)
         {
-            var myTeam = g.TeamOf(s);
-            var strangers = players.Where(p => !p.GetProperty("isLocal").GetBoolean() && p.GetProperty("teamId").GetString() != myTeam)
-                .Select(p => p.GetProperty("name").GetString()!).ToList();
-            var otherTeams = players.Where(p => p.GetProperty("isLocal").GetBoolean() && p.GetProperty("id").GetString() != myTeam)
-                .Select(p => p.GetProperty("id").GetString()!).ToHashSet();
+            var others = g.Students.Where(o => o != s).Select(o => o.Name!).ToList();
             var seenReveal = new HashSet<string>();
             foreach (var (method, body) in s.Log)
             {
                 var json = body.GetRawText();
                 Assert.DoesNotContain("\"players\"", json);
-                foreach (var name in strangers) Assert.DoesNotContain(name, json);
-                // A score only ever belongs to the student's own team.
+                foreach (var name in others) Assert.DoesNotContain(name, json);
+                // A score only ever appears as this laptop's own: in its snapshot ("me"), a "score" or "over".
                 foreach (var scored in Objects(body).Where(o => o.TryGetProperty("score", out _)))
-                    Assert.False(scored.TryGetProperty("id", out var id) && otherTeams.Contains(id.GetString()!), $"{method} carried another team's score: {json}");
+                    Assert.True(method is "score" or "over" || (scored.TryGetProperty("id", out var id) && id.GetString() == s.PlayerId), $"{method} carried a score that isn't this laptop's: {json}");
                 // An answer shows up only in (or after) the reveal for it.
                 if (method == "reveal") seenReveal.Add(body.GetProperty("answer").GetString()!);
                 for (var c = 0; c < GameServer.Categories; c++)
@@ -174,26 +166,28 @@ public class StudentEventTests(GameServer server) : IClassFixture<GameServer>, I
     [Fact]
     public async Task A_student_who_reconnects_gets_a_snapshot_of_where_the_game_is()
     {
-        await using var g = await NewGame(students: 3, teams: 2);
+        await using var g = await NewGame(students: 3);
         var s = g.Students[0];
+        await g.Do("AdjustScore", s.PlayerId, 200);
         await g.Do("OpenClue", 1, 2);
         await s.Conn.InvokeAsync("Buzz", g.Code);
         await s.WaitForAsync("buzz");
-        var team = g.TeamOf(s);
         await s.Conn.StopAsync(); // Wi-Fi drops
 
-        await g.Do("Judge", team, false); // things happen while it's gone
+        await g.Do("Judge", s.PlayerId, false); // things happen while it's gone
         await using var back = await server.ConnectAsync();
         await back.JoinAsync(g.Code, s.Key);
         var snap = await back.WaitForAsync("snap");
 
         Assert.Equal(s.PlayerId, back.PlayerId);
-        Assert.Equal(team, snap.GetProperty("team").GetProperty("id").GetString());
+        Assert.Equal(s.Name, back.Name);
+        Assert.Equal(200, snap.GetProperty("me").GetProperty("score").GetInt32());
         Assert.Equal("clue", snap.GetProperty("phase").GetString());
         Assert.Equal("PROMPT-1-2", snap.GetProperty("clue").GetProperty("prompt").GetString());
         Assert.Equal(JsonValueKind.Null, snap.GetProperty("clue").GetProperty("answer").ValueKind);
-        Assert.Equal(team, snap.GetProperty("buzz").GetProperty("lockedOut")[0].GetString());
+        Assert.Equal(s.PlayerId, snap.GetProperty("buzz").GetProperty("lockedOut")[0].GetString());
         var other = g.Students[1];
+        await other.WaitForAsync("buzz", e => e.GetProperty("buzz").GetProperty("lockedOut").GetArrayLength() == 1);
         Assert.Equal(Seq(other.Log.Last(x => x.Method == "buzz").Body), Seq(snap)); // caught up exactly
 
         // And it carries on from there: the next event is the very next number.
@@ -205,7 +199,7 @@ public class StudentEventTests(GameServer server) : IClassFixture<GameServer>, I
     [Fact]
     public async Task Resync_sends_a_fresh_snapshot()
     {
-        await using var g = await NewGame(students: 2, teams: 2);
+        await using var g = await NewGame(students: 2);
         var s = g.Students[0];
         await g.Do("OpenClue", 0, 2);
         await s.WaitForAsync("clue");
@@ -217,32 +211,9 @@ public class StudentEventTests(GameServer server) : IClassFixture<GameServer>, I
     }
 
     [Fact]
-    public async Task Teammates_see_who_is_on_their_team_and_nobody_else()
-    {
-        await using var g = await NewGame(students: 4, teams: 2);
-        foreach (var s in g.Students)
-        {
-            var members = Game.Snap(s).GetProperty("team").GetProperty("members").EnumerateArray().Select(m => m.GetString()).ToList();
-            var expected = g.Students.Where(o => g.TeamOf(o) == g.TeamOf(s)).Select(o => o.Name).ToList();
-            Assert.Equal(expected.Order(), members.Order());
-        }
-
-        // A late joiner goes onto a team, and only that team hears about it.
-        await using var late = await server.ConnectAsync();
-        await late.JoinAsync(g.Code);
-        var snap = await late.WaitForAsync("snap");
-        var lateTeam = snap.GetProperty("team").GetProperty("id").GetString();
-        foreach (var s in g.Students.Where(s => g.TeamOf(s) == lateTeam))
-            await s.WaitForAsync("team", t => t.GetProperty("members").EnumerateArray().Any(m => m.GetString() == late.Name));
-        await Client.Settle();
-        foreach (var s in g.Students.Where(s => g.TeamOf(s) != lateTeam))
-            Assert.DoesNotContain(s.Log, x => x.Method == "team");
-    }
-
-    [Fact]
     public async Task A_removed_student_is_told_and_hears_nothing_more()
     {
-        await using var g = await NewGame(students: 3, teams: 2);
+        await using var g = await NewGame(students: 3);
         var gone = g.Students[0];
         await g.Do("RemovePlayer", gone.PlayerId);
         await gone.WaitForAsync("removed");
@@ -257,37 +228,54 @@ public class StudentEventTests(GameServer server) : IClassFixture<GameServer>, I
     }
 
     [Fact]
-    public async Task At_the_end_each_student_gets_only_their_own_teams_result()
+    public async Task Removing_a_laptop_that_buzzed_takes_it_out_of_the_line()
     {
-        await using var g = await NewGame(students: 4, teams: 2);
-        var winner = g.TeamOf(g.Students[0]);
-        await g.Do("AdjustScore", winner, 300);
+        await using var g = await NewGame(students: 3);
+        var (a, b) = (g.Students[0], g.Students[1]);
+        await g.Do("OpenClue", 0, 0);
+        await a.Conn.InvokeAsync("Buzz", g.Code);
+        await b.Conn.InvokeAsync("Buzz", g.Code);
+        await b.WaitForAsync("buzz", e => Order(e).Count == 2);
+        var before = b.Log.Count;
+        await g.Do("RemovePlayer", a.PlayerId);
+        var line = await b.WaitForAsync("buzz", after: before);
+        Assert.Equal([b.PlayerId], Order(line));
+    }
+
+    [Fact]
+    public async Task At_the_end_each_student_gets_only_their_own_place_and_score()
+    {
+        await using var g = await NewGame(students: 4);
+        await g.Do("AdjustScore", g.Students[0].PlayerId, 300);
+        await g.Do("AdjustScore", g.Students[1].PlayerId, 100);
         await g.Host.Conn.InvokeAsync("EndGame", g.Code);
         await g.Host.WaitForAsync("ended");
-        foreach (var s in g.Students)
+        int[] places = [1, 2, 3, 3], scores = [300, 100, 0, 0];
+        for (var i = 0; i < 4; i++)
         {
-            var over = await s.WaitForAsync("over");
-            var mine = g.TeamOf(s) == winner;
-            Assert.Equal(mine ? 1 : 2, over.GetProperty("place").GetInt32());
-            Assert.Equal(mine ? 300 : 0, over.GetProperty("score").GetInt32());
+            var over = await g.Students[i].WaitForAsync("over");
+            Assert.Equal(places[i], over.GetProperty("place").GetInt32());
+            Assert.Equal(scores[i], over.GetProperty("score").GetInt32());
+            Assert.Equal(4, over.GetProperty("of").GetInt32());
         }
     }
 
     [Fact]
-    public async Task Waiting_room_snapshots_have_no_team_and_the_start_deals_everyone_onto_one()
+    public async Task Waiting_room_then_start_and_late_joiners_play_too()
     {
-        await using var g = await NewGame(students: 5, teams: 3, start: false);
-        foreach (var s in g.Students)
-        {
-            var snap = await s.WaitForAsync("snap");
-            Assert.False(snap.GetProperty("started").GetBoolean());
-            Assert.Equal(JsonValueKind.Null, snap.GetProperty("team").ValueKind);
-        }
+        await using var g = await NewGame(students: 3, start: false);
+        foreach (var s in g.Students) Assert.False((await s.WaitForAsync("snap")).GetProperty("started").GetBoolean());
+        await Assert.ThrowsAnyAsync<Exception>(() => g.Do("OpenClue", 0, 0)); // board is locked until the start
         await g.Do("StartGame");
-        var teams = new List<string>();
-        foreach (var s in g.Students)
-            teams.Add((await s.WaitForAsync("snap", b => b.GetProperty("started").GetBoolean())).GetProperty("team").GetProperty("id").GetString()!);
-        Assert.Equal(3, teams.Distinct().Count());
+        foreach (var s in g.Students) await s.WaitForAsync("snap", b => b.GetProperty("started").GetBoolean());
+
+        await using var late = await server.ConnectAsync();
+        await late.JoinAsync(g.Code);
+        Assert.True((await late.WaitForAsync("snap")).GetProperty("started").GetBoolean());
+        await g.Do("OpenClue", 0, 0);
+        await late.WaitForAsync("clue");
+        await late.Conn.InvokeAsync("Buzz", g.Code);
+        Assert.Equal([late.PlayerId], Order(await g.Students[0].WaitForAsync("buzz")));
     }
 
     [Fact]
@@ -302,7 +290,6 @@ public class StudentEventTests(GameServer server) : IClassFixture<GameServer>, I
             await s.JoinAsync(code);
             return s;
         }));
-        await host.Conn.InvokeAsync("SetTeamCount", code, 12);
         await host.Conn.InvokeAsync("StartGame", code);
         for (var round = 0; round < 3; round++)
         {
@@ -314,8 +301,10 @@ public class StudentEventTests(GameServer server) : IClassFixture<GameServer>, I
         Assert.All(students, s => Assert.False(s.Closed, $"dropped: {s.ClosedWith?.Message}"));
         Assert.False(host.Closed);
         // Everyone ends up in step: the same last class-wide number, whatever order things arrived in.
-        var last = students.Select(s => s.Log.Where(x => x.Method != "team" && x.Body.TryGetProperty("seq", out _)).Max(x => Seq(x.Body))).Distinct().ToList();
+        var last = students.Select(s => s.Log.Where(x => x.Body.ValueKind == JsonValueKind.Object && x.Body.TryGetProperty("seq", out _)).Max(x => Seq(x.Body))).Distinct().ToList();
         Assert.Single(last);
+        // All 40 made it into the first clue's buzz line.
+        Assert.Equal(40, host.Log.Where(x => x.Method == "state").Max(x => x.Body.GetProperty("buzzQueue").GetArrayLength()));
         await host.DisposeAsync();
         foreach (var s in students) await s.DisposeAsync();
     }
