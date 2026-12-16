@@ -11,3 +11,12 @@ export function showCode(code: string) {
   const c = cleanCode(code);
   return c.length > 3 ? `${c.slice(0, 3)}-${c.slice(3)}` : c;
 }
+
+/** The letters and digits a game code can use (no 0/O/1/I), matching the server. */
+export const CODE_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+
+/** True when the text is a whole game code, typed any way: abc123, ABC-123, abc-123. */
+export function isCode(typed: string) {
+  const bare = typed.toUpperCase().replace(/[\s-]/g, "");
+  return bare.length === CODE_LENGTH && [...bare].every((ch) => CODE_ALPHABET.includes(ch));
+}

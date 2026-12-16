@@ -5,6 +5,15 @@ export type Release = { date: string; title: string; changes: string[] };
 export const RELEASES: Release[] = [
   {
     date: "December 16, 2026",
+    title: "Join links",
+    changes: [
+      "Every game has its own short join link with the code built in, like jmsgameguides.net/ABC234. Students who open it go straight into the game, with nothing to type.",
+      "The link works with or without the dash, in capital or small letters.",
+      "In the waiting room, the teacher's screen has a Copy invite to clipboard button. Paste the invite into your class page or chat before you start the game.",
+    ],
+  },
+  {
+    date: "December 16, 2026",
     title: "Every laptop plays for itself",
     changes: [
       "No more teams. Each laptop is its own player, with its own buzzer and score, under its random nickname. Groups of students can share a laptop.",

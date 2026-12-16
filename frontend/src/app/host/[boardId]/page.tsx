@@ -6,6 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import type { HubConnection } from "@microsoft/signalr";
 import BoardGrid from "@/components/BoardGrid";
 import Standings from "@/components/Standings";
+import { BRAND } from "@/lib/brand";
 import { showCode } from "@/lib/code";
 import { displayChannel, toDisplayView } from "@/lib/display";
 import { createHub, hubErrorMessage, type RoomState } from "@/lib/hub";
@@ -16,6 +17,7 @@ export default function HostPage() {
   const [state, setState] = useState<RoomState | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [ended, setEnded] = useState(false);
+  const [copied, setCopied] = useState<"ok" | "failed" | null>(null);
 
   useEffect(() => {
     const conn = createHub(true);
@@ -73,6 +75,18 @@ export default function HostPage() {
 
   const byId = Object.fromEntries(state.players.map((p) => [p.id, p]));
   const joinUrl = typeof window !== "undefined" ? `${window.location.host}/join` : "/join";
+  // The short link carries the code, so a student who clicks it lands straight in this game.
+  const inviteLink = typeof window !== "undefined" ? `${window.location.origin}/${state.code}` : `/${state.code}`;
+  const copyInvite = async () => {
+    const text = `Join our ${BRAND.name} game: ${inviteLink}\nOr go to ${joinUrl} and type the code ${showCode(state.code)}.`;
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied("ok");
+    } catch {
+      setCopied("failed"); // the link is on screen to copy by hand
+    }
+    setTimeout(() => setCopied(null), 2500);
+  };
   // Every laptop is a seat: it buzzes, gets locked out and scores on its own, under its random nickname.
   const count = state.players.length;
   const label = (id: string) => byId[id]?.name ?? "?";
@@ -129,6 +143,12 @@ export default function HostPage() {
                 <button className="chip-x" title={`Remove ${p.name} from the game`} onClick={() => call("RemovePlayer", p.id)}>×</button>
               </span>
             ))}
+          </div>
+          <div className="invite-row">
+            <span className="invite-link">{inviteLink.replace(/^https?:\/\//, "")}</span>
+            <button className="btn secondary" onClick={copyInvite}>
+              {copied === "ok" ? "Copied!" : copied === "failed" ? "Couldn't copy, select the link" : "Copy invite to clipboard"}
+            </button>
           </div>
           <button className="btn" style={{ fontSize: "1.1rem", padding: "14px 32px" }} onClick={() => call("StartGame")}>Start game</button>
         </div>

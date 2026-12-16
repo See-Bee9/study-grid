@@ -155,6 +155,8 @@ body:has(.boards-panel) .footer, body:has(.boards-panel) .topbar { border-color:
 .clue-view .host-note.next { max-width: 90%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .waiting-room { background: var(--blue-deep); color: #fff; border-radius: 16px; padding: 40px 24px; display: flex; flex-direction: column; align-items: center; gap: 16px; text-align: center; }
 .waiting-room .count { font-size: 2.2rem; font-weight: 800; }
+.waiting-room .invite-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; justify-content: center; }
+.waiting-room .invite-link { font-weight: 700; color: #fff; user-select: all; }
 .waiting-room p { color: #bfdbfe; margin: 0; max-width: 560px; }
 .chip-x { border: 0; background: none; padding: 0 0 0 4px; font: inherit; color: #94a3b8; cursor: pointer; }
 .chip-x:hover { color: var(--bad, #e11d48); }
