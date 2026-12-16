@@ -5,9 +5,12 @@ export type Release = { date: string; title: string; changes: string[] };
 export const RELEASES: Release[] = [
   {
     date: "December 16, 2026",
-    title: "Pick how many teams",
+    title: "Every laptop plays for itself",
     changes: [
-      "In the waiting room, the teacher now chooses anywhere from 2 to 12 teams, or one team per laptop. The team screens and the final scores resize to fit.",
+      "No more teams. Each laptop is its own player, with its own buzzer and score, under its random nickname. Groups of students can share a laptop.",
+      "The teacher's screen shows a score card for every laptop and a Top 10 box. The board window shows the nickname of whoever buzzed first, and the top 10 at the end.",
+      "Students see only their own score and their place in line. Their laptops no longer receive anyone else's nickname or score.",
+      "If a student's laptop drops off the Wi-Fi for a moment, it catches up to the game on its own when it reconnects.",
       "Fixed a problem where a student (or the teacher's screen) could be dropped when the whole class joined at the same moment.",
       "Tested on the real server with far more students than a school day needs. The site is rated for 10 classrooms playing at once.",
     ],
