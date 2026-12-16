@@ -59,7 +59,13 @@ install_services() {
 install_nginx_site() {
     local site=/etc/nginx/sites-available/study-grid
     # The site's own logs, apart from the other site on this droplet, with their own 14-day limit.
-    install -d -o root -g adm -m 750 /var/log/study-grid
+    # The folder is 755 like /var/log/nginx: nginx's www-data workers must be able to enter it to
+    # reopen the logs after a rotation (with 750 they failed with "Permission denied"). The files
+    # themselves stay 640 www-data:adm, so only root, www-data and adm can read them.
+    install -d -o root -g adm -m 755 /var/log/study-grid
+    for f in /var/log/study-grid/access.log /var/log/study-grid/error.log; do
+        [ -f "$f" ] && chown www-data:adm "$f" && chmod 640 "$f"
+    done
     install -m 644 "$HERE/logrotate-study-grid" /etc/logrotate.d/study-grid
     if [ -f "/etc/letsencrypt/live/$DOMAIN/fullchain.pem" ]; then
         install -m 644 "$HERE/nginx-jmsgameguides-https.conf" "$site"
