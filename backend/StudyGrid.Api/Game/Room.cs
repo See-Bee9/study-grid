@@ -190,6 +190,11 @@ public class Room
     /// <summary>What a student sees before joining: just the board name.</summary>
     public object Lobby() => new { code = Code, boardTitle = BoardTitle };
 
+    /// <summary>
+    /// A snapshot of the game for the clients. Call inside lock (Sync). Everything is copied here, not left
+    /// as lazy queries or live lists: SignalR serializes the view after the lock is released, and a student
+    /// joining at that moment used to change Players mid-write, which dropped the connection being sent to.
+    /// </summary>
     public object ToView(bool forHost)
     {
         var current = Current;
@@ -202,9 +207,9 @@ public class Room
             categories = Board.Categories.Select((c, ci) => new
             {
                 name = c.Name,
-                clues = c.Clues.Select((cl, i) => new { points = cl.Points, used = UsedClues.Contains(ClueKey(ci, i)) }),
-            }),
-            players = Players.Select(p => new { id = p.Id, name = p.Name, score = p.Score, isLocal = p.IsLocal, teamId = p.TeamId, connected = p.IsLocal || p.ConnectionId != null }),
+                clues = c.Clues.Select((cl, i) => new { points = cl.Points, used = UsedClues.Contains(ClueKey(ci, i)) }).ToList(),
+            }).ToList(),
+            players = Players.Select(p => new { id = p.Id, name = p.Name, score = p.Score, isLocal = p.IsLocal, teamId = p.TeamId, connected = p.IsLocal || p.ConnectionId != null }).ToList(),
             current = current is null ? null : new
             {
                 cat = CurCat,
@@ -214,9 +219,9 @@ public class Room
                 prompt = current.Prompt,
                 answer = forHost || Phase == Phase.Reveal ? current.Answer : null,
             },
-            buzzQueue = BuzzQueue,
-            buzzedBy = BuzzedBy,
-            lockedOut = LockedOut,
+            buzzQueue = BuzzQueue.ToList(),
+            buzzedBy = new Dictionary<string, string>(BuzzedBy),
+            lockedOut = LockedOut.ToList(),
             answeredBy = AnsweredBy,
             remaining = Board.Categories.Sum(c => c.Clues.Count) - UsedClues.Count,
         };
