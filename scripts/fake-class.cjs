@@ -17,15 +17,12 @@ const students = [];
     const c = new signalR.HubConnectionBuilder().withUrl(hubUrl).withAutomaticReconnect()
       .configureLogging(signalR.LogLevel.None).build();
     const s = { c, id: null, name: null, lastClue: null };
-    c.on("state", (st) => {
-      if (st.phase === "ended") { console.log("The game ended."); process.exit(0); }
-      const clue = st.phase === "clue" && st.current ? st.current.prompt : null;
-      if (clue && clue !== s.lastClue) {
-        s.lastClue = clue;
-        // About a third of the class buzzes, between half a second and four seconds after the clue opens.
-        if (Math.random() < 0.35) sleep(500 + Math.random() * 3500).then(() => c.invoke("Buzz", code).catch(() => {}));
-      }
+    // Students get small events: "clue" when the teacher opens one, "over" at the end.
+    c.on("clue", (e) => {
+      // About a third of the class buzzes, between half a second and four seconds after the clue opens.
+      if (Math.random() < 0.35) sleep(500 + Math.random() * 3500).then(() => c.invoke("Buzz", code).catch(() => {}));
     });
+    c.on("over", () => { console.log("The game ended."); process.exit(0); });
     try {
       await c.start();
       const r = await c.invoke("JoinRoom", code, null);

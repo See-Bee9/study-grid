@@ -25,12 +25,12 @@ const build = (token) => new signalR.HubConnectionBuilder().withUrl(hubUrl, toke
   await Promise.all(names.map(async (name, i) => {
     await new Promise((r) => setTimeout(r, i * 30)); // a class trickling in over ~1 s
     const c = build(); const s = { c, name, id: null, pendingBuzz: null, seenClue: null };
-    c.on("state", (st) => {
-      s.last = st;
-      if (st.phase === "clue" && st.current && s.seenClue !== st.current.prompt) { s.seenClue = st.current.prompt; if (openedAt) fanout.push(Date.now() - openedAt); }
-      // In team play the queue holds the student's team, not the student.
-      const side = st.players?.find((p) => p.id === s.id)?.teamId ?? s.id;
-      if (s.pendingBuzz && st.buzzQueue.includes(side)) { buzzMs.push(Date.now() - s.pendingBuzz); s.pendingBuzz = null; }
+    // Students get small events (see Room.cs): a snapshot on join and start, then "clue", "buzz", ...
+    c.on("snap", (st) => { s.side = st.team?.id ?? st.me.id; s.last = st; });
+    c.on("clue", (e) => { s.inLine = false; if (openedAt) fanout.push(Date.now() - openedAt); });
+    c.on("buzz", (e) => {
+      s.inLine = e.buzz.order.some((b) => b.team === s.side);
+      if (s.pendingBuzz && s.inLine) { buzzMs.push(Date.now() - s.pendingBuzz); s.pendingBuzz = null; }
     });
     c.onclose((e) => e && errors.push("closed: " + e.message));
     const t = Date.now();
@@ -57,9 +57,8 @@ const build = (token) => new signalR.HubConnectionBuilder().withUrl(hubUrl, toke
     await Promise.all(students.map(async (s) => {
       await new Promise((r) => setTimeout(r, Math.random() * 1500));
       // Only time a buzz that should change the line: a teammate's earlier buzz already put the team in it.
-      const side = s.last?.players?.find((p) => p.id === s.id)?.teamId ?? s.id;
       const t0 = Date.now();
-      if (!s.last?.buzzQueue?.includes(side)) s.pendingBuzz = t0;
+      if (!s.inLine) s.pendingBuzz = t0;
       try { await s.c.invoke("Buzz", code); buzzRtt.push(Date.now() - t0); } catch (e) { errors.push("buzz: " + e.message); }
     }));
     await new Promise((r) => setTimeout(r, 1500));

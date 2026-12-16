@@ -46,33 +46,76 @@ public class RoomCleanup(RoomManager rooms, CodeGuard guard) : BackgroundService
     }
 }
 
-/// <summary>Sends room state to everyone in a game. Used by the hub and by the MCP tools (which have no hub connection).</summary>
+/// <summary>
+/// Sends a game's queued student events, in order, then the full state to the host. Used by the hub and by
+/// the MCP tools (which have no hub connection).
+/// </summary>
 public class GameBroadcaster(IHubContext<GameHub> hub)
 {
     public async Task BroadcastAsync(Room room)
     {
-        object playerView, hostView;
-        lock (room.Sync)
+        await room.SendGate.WaitAsync();
+        try
         {
-            playerView = room.ToView(false);
-            hostView = room.ToView(true);
+            await FlushAsync(room);
+            object hostView;
+            string? host;
+            lock (room.Sync)
+            {
+                hostView = room.ToView();
+                host = room.HostConnectionId;
+            }
+            if (host is not null) await hub.Clients.Client(host).SendAsync("state", hostView);
         }
-        if (room.HostConnectionId is { } host)
+        finally
         {
-            await hub.Clients.GroupExcept(room.Code, host).SendAsync("state", playerView);
-            await hub.Clients.Client(host).SendAsync("state", hostView);
-        }
-        else
-        {
-            await hub.Clients.Group(room.Code).SendAsync("state", playerView);
+            room.SendGate.Release();
         }
     }
 
     public async Task EndAsync(Room room, RoomManager rooms)
     {
-        object view;
-        lock (room.Sync) view = room.ToView(false);
-        await hub.Clients.Group(room.Code).SendAsync("ended", view);
-        rooms.Remove(room.Code);
+        await room.SendGate.WaitAsync();
+        try
+        {
+            object view;
+            string? host;
+            lock (room.Sync)
+            {
+                room.SendFinal();
+                view = room.ToView();
+                host = room.HostConnectionId;
+            }
+            await FlushAsync(room);
+            if (host is not null) await hub.Clients.Client(host).SendAsync("ended", view);
+            rooms.Remove(room.Code);
+        }
+        finally
+        {
+            room.SendGate.Release();
+        }
+    }
+
+    /// <summary>Call holding room.SendGate.</summary>
+    private async Task FlushAsync(Room room)
+    {
+        while (true)
+        {
+            Room.Outgoing message;
+            lock (room.Sync)
+            {
+                if (!room.TryDequeue(out message)) return;
+            }
+            if (message.Group is { } group)
+            {
+                await hub.Clients.Group(group).SendAsync(message.Method, message.Payload);
+            }
+            else if (message.Connections is { } connections)
+            {
+                await hub.Clients.Clients(connections).SendAsync(message.Method, message.Payload);
+                if (message.LeaveGroup)
+                    foreach (var c in connections) await hub.Groups.RemoveFromGroupAsync(c, Room.StudentGroup(room.Code));
+            }
+        }
     }
 }

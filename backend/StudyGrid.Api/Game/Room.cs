@@ -49,6 +49,109 @@ public class Room
 
     public const int MaxPlayers = 60;
 
+    // ---------- What goes out to students ----------
+    //
+    // Students get small events, not the whole game: the host's screen (and the projector window it feeds)
+    // is the only place with scores, nicknames of other teams, and hidden answers. Every change appends its
+    // messages here while holding Sync, and GameBroadcaster sends them in that order, then sends the host the
+    // full state. Events for the whole class carry a sequence number; a student whose next event isn't the
+    // one after the last it saw asks for a fresh snapshot (Resync).
+
+    /// <summary>One message for students: to the whole class (Group) or to particular connections.</summary>
+    public sealed record Outgoing(string Method, object Payload, string? Group = null, IReadOnlyList<string>? Connections = null, bool LeaveGroup = false);
+
+    private readonly Queue<Outgoing> _outbox = new();
+
+    /// <summary>Number of the last class-wide event. Snapshots carry it so a student knows where it stands.</summary>
+    public long Seq { get; private set; }
+
+    /// <summary>Lets one sender at a time drain the outbox, so students get events in the order they happened.</summary>
+    public SemaphoreSlim SendGate { get; } = new(1, 1);
+
+    /// <summary>The SignalR group every student's connection in this game is in. The host isn't in it.</summary>
+    public static string StudentGroup(string code) => $"{code}:students";
+
+    /// <summary>Call inside lock (Sync).</summary>
+    public bool TryDequeue(out Outgoing message) => _outbox.TryDequeue(out message!);
+
+    private void ToClass(string method, Func<long, object> payload) =>
+        _outbox.Enqueue(new Outgoing(method, payload(++Seq), Group: StudentGroup(Code)));
+
+    private void ToStudent(Player p, string method, object payload, bool leaveGroup = false)
+    {
+        if (p.ConnectionId is { } c) _outbox.Enqueue(new Outgoing(method, payload, Connections: [c], LeaveGroup: leaveGroup));
+    }
+
+    /// <summary>A team as its own members see it: name, color slot, score and who's on it. Nothing about other teams.</summary>
+    private object TeamView(Player team)
+    {
+        var teams = Teams.ToList();
+        return new
+        {
+            id = team.Id,
+            name = team.Name,
+            index = teams.IndexOf(team),
+            score = team.Score,
+            members = Players.Where(p => p.TeamId == team.Id).Select(p => p.Name).ToList(),
+        };
+    }
+
+    private object BuzzView() => new
+    {
+        order = BuzzQueue.Select(side => new { team = side, by = BuzzedBy.GetValueOrDefault(side) }).ToList(),
+        lockedOut = LockedOut.ToList(),
+    };
+
+    /// <summary>Everything one student's screen needs, and nothing more. Sent on join, rejoin, start and Resync.</summary>
+    public object StudentView(Player me)
+    {
+        var team = me.TeamId is { } t ? Players.FirstOrDefault(p => p.Id == t) : null;
+        var cur = Current;
+        return new
+        {
+            seq = Seq,
+            code = Code,
+            boardTitle = BoardTitle,
+            started = Started,
+            phase = Phase.ToString().ToLowerInvariant(),
+            me = new { id = me.Id, name = me.Name },
+            team = team is null ? null : TeamView(team),
+            clue = cur is null || Phase == Phase.Board ? null : new
+            {
+                category = Board.Categories[CurCat!.Value].Name,
+                points = cur.Points,
+                prompt = cur.Prompt,
+                answer = Phase == Phase.Reveal ? cur.Answer : null,
+            },
+            buzz = BuzzView(),
+            answeredBy = Phase == Phase.Reveal ? AnsweredBy : null,
+        };
+    }
+
+    /// <summary>Sends a student their snapshot (after they join or rejoin, or ask with Resync).</summary>
+    public void SendSnapshot(Player p) => ToStudent(p, "snap", StudentView(p));
+
+    /// <summary>Tells a team's members its new score or line-up.</summary>
+    public void SendTeam(string teamId)
+    {
+        if (Players.FirstOrDefault(p => p.Id == teamId && p.IsLocal) is not { } team) return;
+        var view = TeamView(team);
+        foreach (var m in Players.Where(p => p.TeamId == teamId)) ToStudent(m, "team", view);
+    }
+
+    /// <summary>Game over: each student gets only their own team's place and score.</summary>
+    public void SendFinal()
+    {
+        var ranked = Teams.OrderByDescending(t => t.Score).ToList();
+        foreach (var s in Players.Where(p => !p.IsLocal))
+        {
+            var team = ranked.FirstOrDefault(t => t.Id == s.TeamId);
+            ToStudent(s, "over", team is null
+                ? new { team = (string?)null, place = 0, score = 0 }
+                : new { team = (string?)team.Name, place = ranked.FindIndex(t => t.Score == team.Score) + 1, score = team.Score });
+        }
+    }
+
     // ---------- Host actions (call inside lock (Sync)); shared by the host page and the MCP tools ----------
 
     /// <summary>Teams a new game starts with. The host can change it in the waiting room.</summary>
@@ -109,6 +212,7 @@ public class Room
         var students = Players.Where(p => !p.IsLocal).OrderBy(_ => RandomNumberGenerator.GetInt32(int.MaxValue)).ToList();
         for (var i = 0; i < students.Count; i++) students[i].TeamId = teams[i % teams.Count].Id;
         Started = true;
+        foreach (var s in students) SendSnapshot(s);
     }
 
     /// <summary>
@@ -127,8 +231,23 @@ public class Room
     public void RemovePlayer(string playerId)
     {
         if (Players.Any(p => p.Id == playerId && p.IsLocal)) throw new HubException("Teams can't be removed.");
-        Players.RemoveAll(p => p.Id == playerId);
+        if (Players.FirstOrDefault(p => p.Id == playerId) is not { } gone) return;
+        ToStudent(gone, "removed", new { }, leaveGroup: true);
+        Players.Remove(gone);
         foreach (var kv in BuzzedBy.Where(kv => kv.Value == playerId).ToList()) BuzzedBy.Remove(kv.Key);
+        if (gone.TeamId is { } t) SendTeam(t);
+    }
+
+    /// <summary>A student's buzz. In team play the first buzz from anyone on a team queues the team.</summary>
+    public bool Buzz(Player p)
+    {
+        if (Phase != Phase.Clue) return false;
+        var side = Side(p);
+        if (LockedOut.Contains(side) || BuzzQueue.Contains(side)) return false;
+        BuzzQueue.Add(side);
+        if (side != p.Id) BuzzedBy[side] = p.Id;
+        ToClass("buzz", seq => new { seq, buzz = BuzzView() });
+        return true;
     }
 
     public void OpenClue(int cat, int clue)
@@ -144,6 +263,8 @@ public class Room
         BuzzedBy.Clear();
         AnsweredBy = null;
         UsedClues.Add(ClueKey(cat, clue));
+        var cur = Current!;
+        ToClass("clue", seq => new { seq, clue = new { category = Board.Categories[cat].Name, points = cur.Points, prompt = cur.Prompt, answer = (string?)null } });
     }
 
     /// <summary>Marks a player's (or team's) response correct or incorrect.</summary>
@@ -157,20 +278,33 @@ public class Room
             p.Score += Current.Points;
             AnsweredBy = p.Id;
             Phase = Phase.Reveal;
+            if (p.IsLocal) SendTeam(p.Id);
+            SendReveal();
         }
         else
         {
             LockedOut.Add(playerId);
+            ToClass("buzz", seq => new { seq, buzz = BuzzView() });
         }
     }
 
     public void Reveal()
     {
-        if (Current is not null) Phase = Phase.Reveal;
+        if (Current is null || Phase == Phase.Reveal) return;
+        Phase = Phase.Reveal;
+        SendReveal();
+    }
+
+    private void SendReveal()
+    {
+        var answer = Current!.Answer;
+        var by = AnsweredBy;
+        ToClass("reveal", seq => new { seq, answer, answeredBy = by });
     }
 
     public void BackToBoard()
     {
+        if (Phase != Phase.Board) ToClass("board", seq => new { seq });
         Phase = Phase.Board;
         CurCat = CurClue = null;
         BuzzQueue.Clear();
@@ -183,6 +317,7 @@ public class Room
     {
         var p = Players.FirstOrDefault(x => x.Id == playerId) ?? throw new HubException("Unknown player.");
         p.Score += delta;
+        if (p.IsLocal) SendTeam(p.Id);
     }
 
     public static string NewId() => Guid.NewGuid().ToString("N")[..12];
@@ -195,7 +330,7 @@ public class Room
     /// as lazy queries or live lists: SignalR serializes the view after the lock is released, and a student
     /// joining at that moment used to change Players mid-write, which dropped the connection being sent to.
     /// </summary>
-    public object ToView(bool forHost)
+    public object ToView(bool forHost = true)
     {
         var current = Current;
         return new

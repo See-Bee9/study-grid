@@ -5,25 +5,45 @@ import { useEffect, useRef, useState } from "react";
 import type { HubConnection } from "@microsoft/signalr";
 import { cleanCode, showCode } from "@/lib/code";
 import { teamColor } from "@/lib/teams";
-import { createHub, hubErrorMessage, type RoomState } from "@/lib/hub";
+import {
+  applyStudentEvent, createHub, hubErrorMessage, STUDENT_EVENTS,
+  type StudentFinal, type StudentState, type StudentTeam,
+} from "@/lib/hub";
 
 type Joined = { playerId: string; key: string; name: string };
 
 export default function PlayPage() {
   const { code } = useParams<{ code: string }>();
   const hub = useRef<HubConnection | null>(null);
-  const [state, setState] = useState<RoomState | null>(null);
+  const [state, setStateRaw] = useState<StudentState | null>(null);
+  const stateRef = useRef<StudentState | null>(null);
   const [playerId, setPlayerId] = useState<string | null>(null);
   const [fatal, setFatal] = useState<string | null>(null);
-  const [ended, setEnded] = useState(false);
+  const [final, setFinal] = useState<StudentFinal | null>(null);
+  const [removed, setRemoved] = useState(false);
   const storageKey = `sg-player-${cleanCode(code)}`;
 
   useEffect(() => {
     let cancelled = false;
     const conn = createHub(false);
     hub.current = conn;
-    conn.on("state", (s: RoomState) => setState(s));
-    conn.on("ended", (s: RoomState) => { setState(s); setEnded(true); localStorage.removeItem(storageKey); });
+    const setState = (s: StudentState) => { stateRef.current = s; setStateRaw(s); };
+
+    // The server sends this student's whole view on join, rejoin and start, and whenever we ask (Resync).
+    conn.on("snap", (s: StudentState) => setState(s));
+    // Class-wide events carry the next sequence number. One we've already seen is ignored; a gap means we
+    // missed something (a Wi-Fi blip), so ask for a fresh snapshot instead of guessing.
+    for (const method of STUDENT_EVENTS) {
+      conn.on(method, (e: { seq: number }) => {
+        const s = stateRef.current;
+        if (!s || e.seq <= s.seq) return;
+        if (e.seq !== s.seq + 1) { conn.invoke("Resync", code).catch(() => {}); return; }
+        setState(applyStudentEvent(s, method, e));
+      });
+    }
+    conn.on("team", (t: StudentTeam) => { const s = stateRef.current; if (s) setState({ ...s, team: t }); });
+    conn.on("removed", () => { setRemoved(true); localStorage.removeItem(storageKey); });
+    conn.on("over", (f: StudentFinal) => { setFinal(f); localStorage.removeItem(storageKey); });
 
     // Rejoin with the key this browser kept from its first join (after a refresh or a dropped connection).
     const rejoin = async () => {
@@ -77,44 +97,37 @@ export default function PlayPage() {
     );
   }
 
-  if (!playerId) {
-    return <p className="muted">Joining game {showCode(code)}…</p>;
-  }
-
-  const player = state?.players.find((p) => p.id === playerId);
-  if (ended) {
-    const team = player?.teamId ? state?.players.find((p) => p.id === player.teamId) : null;
-    const sides = (state?.players ?? []).filter((p) => (team ? p.isLocal : !p.teamId));
-    const ranked = [...sides].sort((a, b) => b.score - a.score);
-    const place = ranked.findIndex((p) => p.id === (team?.id ?? playerId)) + 1;
+  if (final) {
     return (
       <div className="card narrow stack" style={{ textAlign: "center" }}>
         <h1>Game over</h1>
-        <p style={{ fontSize: "1.3rem" }}>
-          {team ? <>{team.name} finished #{place} with <b>{team.score}</b> points.</> : <>You finished #{place} with <b>{player?.score ?? 0}</b> points.</>}
-        </p>
+        {final.team && (
+          <p style={{ fontSize: "1.3rem" }}>{final.team} finished #{final.place} with <b>{final.score}</b> points.</p>
+        )}
       </div>
     );
   }
-  if (!state || !player) {
-    if (state && !player) {
-      return (
-        <div className="card narrow">
-          <p>Your teacher removed you from this game.</p>
-          <button className="btn" onClick={() => { localStorage.removeItem(storageKey); window.location.reload(); }}>Join again</button>
-        </div>
-      );
-    }
+
+  if (removed) {
+    return (
+      <div className="card narrow">
+        <p>Your teacher removed you from this game.</p>
+        <button className="btn" onClick={() => { localStorage.removeItem(storageKey); window.location.reload(); }}>Join again</button>
+      </div>
+    );
+  }
+
+  if (!playerId || !state) {
     return <p className="muted">Joining game {showCode(code)}…</p>;
   }
 
-  // In team play the team buzzes, gets locked out and scores as one.
-  const team = player.teamId ? state.players.find((p) => p.id === player.teamId) ?? null : null;
-  const side = team?.id ?? player.id;
-  const color = team ? teamColor(state.players.filter((p) => p.isLocal).findIndex((p) => p.id === team.id)) : undefined;
-  const inQueue = state.buzzQueue.indexOf(side);
-  const locked = state.lockedOut.includes(side);
-  const teammateBuzzed = team && inQueue >= 0 && state.buzzedBy?.[side] !== player.id;
+  // The team buzzes, gets locked out and scores as one.
+  const { me, team } = state;
+  const side = team?.id ?? me.id;
+  const color = team ? teamColor(team.index) : undefined;
+  const inQueue = state.buzz.order.findIndex((b) => b.team === side);
+  const locked = state.buzz.lockedOut.includes(side);
+  const teammateBuzzed = team && inQueue >= 0 && state.buzz.order[inQueue].by !== me.id;
   const canBuzz = state.phase === "clue" && !locked && inQueue < 0;
 
   // The buzzer shows its state in its own face, like the mockups: ready, first, in line, or locked.
@@ -139,23 +152,25 @@ export default function PlayPage() {
         <div>
           <div className="muted" style={{ fontSize: ".75rem", fontWeight: 600 }}>Game {showCode(state.code)}</div>
           <div className="muted" style={{ fontSize: ".75rem", fontWeight: 600 }}>You are</div>
-          <div style={{ fontWeight: 700 }}>{player.name}{team && <span className="muted"> on <b style={{ color }}>{team.name}</b></span>}</div>
+          <div style={{ fontWeight: 700 }}>{me.name}{team && <span className="muted"> on <b style={{ color }}>{team.name}</b></span>}</div>
         </div>
-        <div style={{ textAlign: "right" }}>
-          <div className="muted" style={{ fontSize: ".75rem", fontWeight: 600 }}>{team ? "Team score" : "Score"}</div>
-          <div className="pts">{team ? team.score : player.score}</div>
-        </div>
+        {team && (
+          <div style={{ textAlign: "right" }}>
+            <div className="muted" style={{ fontSize: ".75rem", fontWeight: 600 }}>Team score</div>
+            <div className="pts">{team.score}</div>
+          </div>
+        )}
       </div>
 
-      {state.current && state.phase !== "board" ? (
+      {state.clue && state.phase !== "board" ? (
         <div className="clue-view" style={{ minHeight: 0, padding: "28px 22px" }}>
-          <div className="meta">{state.current.category} · {state.current.points}</div>
-          <div className="prompt" style={{ fontSize: "1.4rem" }}>{state.current.prompt}</div>
-          {state.current.answer && <div className="answer">{state.current.answer}</div>}
+          <div className="meta">{state.clue.category} · {state.clue.points}</div>
+          <div className="prompt" style={{ fontSize: "1.4rem" }}>{state.clue.prompt}</div>
+          {state.clue.answer && <div className="answer">{state.clue.answer}</div>}
         </div>
       ) : (
         <div className="card" style={{ textAlign: "center" }}>
-          <h2 style={{ marginBottom: 4 }}>You&apos;re in as {player.name}</h2>
+          <h2 style={{ marginBottom: 4 }}>You&apos;re in as {me.name}</h2>
           <p className="muted" style={{ marginTop: 0 }}>
             That&apos;s your nickname for this game.{" "}
             {!state.started
@@ -163,8 +178,7 @@ export default function PlayPage() {
               : <>{team && <>You&apos;re on <b style={{ color }}>{team.name}</b>. </>}Waiting for your teacher to pick a clue.</>}
           </p>
           <div className="row" style={{ justifyContent: "center", gap: 8 }}>
-            {state.players.filter((p) => !p.isLocal && (!team || p.teamId === team.id))
-              .map((p) => <span key={p.id} className={`chip ${p.id === player.id ? "me" : ""}`}>{p.name}</span>)}
+            {(team ? team.members : [me.name]).map((n) => <span key={n} className={`chip ${n === me.name ? "me" : ""}`}>{n}</span>)}
           </div>
         </div>
       )}

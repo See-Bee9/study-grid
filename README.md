@@ -40,6 +40,15 @@ dotnet run -- create-admin-invite
 
 In Development the API uses a built-in signing key. It refuses to start elsewhere without `Auth:SigningKey`.
 
+## Tests
+
+```bash
+cd backend/StudyGrid.Api.Tests
+dotnet test
+```
+
+The tests start the real API in memory (with its own throwaway SQLite file) and drive live games through the real SignalR client: the host plus a few students. They check that students get small events in order with no gaps in the sequence numbers, that a student who reconnects gets a snapshot of where the game is, that no student message carries another team's score, another team's nicknames or an answer before it's revealed, and that a class joining and buzzing all at once drops nobody.
+
 ## Configuration
 
 | Setting (API) | Meaning |

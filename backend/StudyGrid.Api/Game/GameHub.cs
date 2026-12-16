@@ -25,7 +25,6 @@ public class GameHub(RoomManager rooms, Accounts accounts, AppDb db, GameBroadca
         var room = rooms.Create(me.Sub, board.Title, content);
         room.HostConnectionId = Context.ConnectionId;
         Context.Items[HostedKey] = true;
-        await Groups.AddToGroupAsync(Context.ConnectionId, room.Code);
         await Broadcast(room);
         return new { code = room.Code };
     }
@@ -38,7 +37,6 @@ public class GameHub(RoomManager rooms, Accounts accounts, AppDb db, GameBroadca
         if (room.HostSub != me.Sub) throw new HubException("You are not the host of this game.");
         room.HostConnectionId = Context.ConnectionId;
         Context.Items[HostedKey] = true;
-        await Groups.AddToGroupAsync(Context.ConnectionId, room.Code);
         await Broadcast(room);
     }
 
@@ -96,11 +94,15 @@ public class GameHub(RoomManager rooms, Accounts accounts, AppDb db, GameBroadca
             p = string.IsNullOrEmpty(key) ? null : room.Players.FirstOrDefault(x => x.Key == key);
             // One player per connection: asking again gets the same player back, not a second one.
             p ??= room.Players.FirstOrDefault(x => x.ConnectionId == Context.ConnectionId);
+            var isNew = p is null;
             p ??= room.AddPlayer(NewKey());
             p.ConnectionId = Context.ConnectionId;
             room.LastActivity = DateTime.UtcNow;
+            room.SendSnapshot(p);
+            if (isNew && p.TeamId is { } team) room.SendTeam(team); // a late joiner shows up on their teammates' screens
         }
-        await Groups.AddToGroupAsync(Context.ConnectionId, room.Code);
+        // Join the class group before anything else goes out, so no class-wide event slips past this student.
+        await Groups.AddToGroupAsync(Context.ConnectionId, Room.StudentGroup(room.Code));
         await Broadcast(room);
         return new { code = room.Code, playerId = p.Id, key = p.Key, name = p.Name };
     }
@@ -113,12 +115,20 @@ public class GameHub(RoomManager rooms, Accounts accounts, AppDb db, GameBroadca
         lock (room.Sync)
         {
             var p = room.Players.FirstOrDefault(x => x.ConnectionId == Context.ConnectionId);
-            if (p is null || room.Phase != Phase.Clue) return;
-            var side = room.Side(p); // in team play the first buzz from anyone on a team queues the team
-            if (room.LockedOut.Contains(side) || room.BuzzQueue.Contains(side)) return;
-            room.BuzzQueue.Add(side);
-            if (side != p.Id) room.BuzzedBy[side] = p.Id;
+            if (p is null || !room.Buzz(p)) return;
             room.LastActivity = DateTime.UtcNow;
+        }
+        await Broadcast(room);
+    }
+
+    /// <summary>A student who missed an event (its sequence number skipped) asks for a fresh snapshot.</summary>
+    public async Task Resync(string code)
+    {
+        if (rooms.Get(code) is not { } room) return;
+        lock (room.Sync)
+        {
+            if (room.Players.FirstOrDefault(x => x.ConnectionId == Context.ConnectionId) is not { } p) return;
+            room.SendSnapshot(p);
         }
         await Broadcast(room);
     }
