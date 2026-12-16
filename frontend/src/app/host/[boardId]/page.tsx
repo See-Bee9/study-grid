@@ -6,7 +6,7 @@ import { useEffect, useRef, useState } from "react";
 import type { HubConnection } from "@microsoft/signalr";
 import BoardGrid from "@/components/BoardGrid";
 import Standings from "@/components/Standings";
-import { teamColor } from "@/lib/teams";
+import { MAX_TEAMS, MIN_TEAMS, teamColor } from "@/lib/teams";
 import { showCode } from "@/lib/code";
 import { displayChannel, toDisplayView } from "@/lib/display";
 import { createHub, hubErrorMessage, type RoomState } from "@/lib/hub";
@@ -75,7 +75,7 @@ export default function HostPage() {
   const byId = Object.fromEntries(state.players.map((p) => [p.id, p]));
   const joinUrl = typeof window !== "undefined" ? `${window.location.host}/join` : "/join";
   // Highest score first; on a tie, hand-scored teams come before students so a new team is easy to find.
-  // Every game has three teams; students' buzzes and points go to their team.
+  // Every game has teams (3 unless the host picks another number); students' buzzes and points go to their team.
   const teams = state.players.filter((p) => p.isLocal);
   const teamPlay = teams.length > 0; // games started before teams were built in have none
   const studentCount = state.players.length - teams.length;
@@ -85,6 +85,11 @@ export default function HostPage() {
     const by = state.buzzedBy?.[id];
     return by ? `${byId[id]?.name} (${byId[by]?.name ?? "?"})` : byId[id]?.name;
   };
+  // Many teams buzz at once; the line under the judge buttons names the next few and counts the rest.
+  const nextUp = state.buzzQueue.slice(1);
+  const nextLine = nextUp.length > 4 ? `${nextUp.slice(0, 4).map(sideLabel).join(", ")} +${nextUp.length - 4} more` : nextUp.map(sideLabel).join(", ");
+  const setTeams = (n: number) => { if (n >= MIN_TEAMS && n <= MAX_TEAMS && n !== teams.length) call("SetTeamCount", n); };
+  const perLaptop = Math.min(MAX_TEAMS, Math.max(MIN_TEAMS, studentCount));
   // Highest score first; on a tie, hand-scored teams come before students so a new team is easy to find.
   const ranked = [...(teamPlay ? teams : state.players)].sort((a, b) => b.score - a.score || Number(b.isLocal) - Number(a.isLocal));
 
@@ -137,6 +142,22 @@ export default function HostPage() {
               </span>
             ))}
           </div>
+          {teamPlay && (
+            <div className="team-picker">
+              <span className="label">Teams</span>
+              <button className="btn secondary step" aria-label="Fewer teams" disabled={teams.length <= MIN_TEAMS} onClick={() => setTeams(teams.length - 1)}>−</button>
+              <span className="n" aria-live="polite">{teams.length}</span>
+              <button className="btn secondary step" aria-label="More teams" disabled={teams.length >= MAX_TEAMS} onClick={() => setTeams(teams.length + 1)}>+</button>
+              <button className="btn ghost per-laptop" disabled={studentCount < MIN_TEAMS || perLaptop === teams.length}
+                title={studentCount > MAX_TEAMS ? `Up to ${MAX_TEAMS} teams` : "Each laptop that has joined becomes its own team"}
+                onClick={() => setTeams(perLaptop)}>One team per laptop</button>
+              <span className="hint">
+                {studentCount === 0 ? `Up to ${MAX_TEAMS} teams.`
+                  : studentCount <= teams.length ? "Each laptop gets its own team."
+                  : `About ${Math.round(studentCount / teams.length)} laptops per team.`}
+              </span>
+            </div>
+          )}
           <button className="btn" style={{ fontSize: "1.1rem", padding: "14px 32px" }} onClick={() => call("StartGame")}>Start game</button>
         </div>
       ) : state.phase === "board" || !state.current ? (
@@ -163,7 +184,7 @@ export default function HostPage() {
                   <button className="btn good" onClick={() => call("Judge", state.buzzQueue[0], true)}>Correct</button>
                   <button className="btn bad" onClick={() => call("Judge", state.buzzQueue[0], false)}>Incorrect</button>
                 </div>
-                <div className="host-note next">{state.buzzQueue.length > 1 ? <>Next: {state.buzzQueue.slice(1).map(sideLabel).join(", ")}</> : "\u00a0"}</div>
+                <div className="host-note next">{nextUp.length > 0 ? <>Next: {nextLine}</> : "\u00a0"}</div>
               </>
             ) : (
               <div className="host-note">Waiting for someone to buzz in…</div>
@@ -186,7 +207,7 @@ export default function HostPage() {
             : <>Players <span className="muted" style={{ fontWeight: 600 }}>({state.players.length})</span></>}</h3>
           <span className="muted" style={{ fontSize: ".8rem" }}>Only you see scores</span>
         </div>
-        {studentCount === 0 && <p className="muted" style={{ margin: 0 }}>Waiting for players. Each student gets a random nickname when they join; nobody types a name. Students are dealt onto the three teams as they join.</p>}
+        {studentCount === 0 && <p className="muted" style={{ margin: 0 }}>Waiting for players. Each student gets a random nickname when they join; nobody types a name. Students who join now go onto the smallest team.</p>}
         <div className={teamPlay ? "teams-layout" : ""}>
         {teamPlay && (
           <div>
@@ -194,11 +215,13 @@ export default function HostPage() {
             <Standings teams={teams} />
           </div>
         )}
-        <div className={`scoreboard ${teamPlay ? "teams" : ""}`}>
+        <div className={`scoreboard ${teamPlay ? "teams" : ""} ${teams.length > 6 ? "many" : ""}`}>
           {(teamPlay ? teams : ranked).map((p, ti) => (
             <div key={p.id} style={teamPlay ? { borderTop: `4px solid ${teamColor(ti)}` } : undefined} className={`score ${state.buzzQueue[0] === p.id ? "buzzed" : ""} ${p.connected ? "" : "offline"}`}>
-              <div className="name" style={teamPlay ? { color: teamColor(ti) } : undefined}>{p.name}</div>
-              <div className="pts">{p.score}</div>
+              <div className="score-head">
+                <div className="name" style={teamPlay ? { color: teamColor(ti) } : undefined}>{p.name}</div>
+                <div className="pts">{p.score}</div>
+              </div>
               {p.isLocal && (
                 <div className="members">
                   {members(p.id).length === 0

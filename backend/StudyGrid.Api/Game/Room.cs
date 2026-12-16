@@ -14,7 +14,7 @@ public class Player
     /// <summary>A nickname the site assigned ("Swift Otter", "Team 2"). Never typed by anyone.</summary>
     public required string Name { get; init; }
     public int Score { get; set; }
-    /// <summary>True for the game's teams (Team 1 to 3), which students play for. Teams have no device of their own.</summary>
+    /// <summary>True for the game's teams (Team 1 to n), which students play for. Teams have no device of their own.</summary>
     public bool IsLocal { get; init; }
     /// <summary>The team a student's device plays for. Null for the teams themselves.</summary>
     public string? TeamId { get; set; }
@@ -51,15 +51,29 @@ public class Room
 
     // ---------- Host actions (call inside lock (Sync)); shared by the host page and the MCP tools ----------
 
-    /// <summary>Every game has exactly this many teams, "Team 1" to "Team 3". Students are dealt onto them.</summary>
-    public const int TeamCount = 3;
+    /// <summary>Teams a new game starts with. The host can change it in the waiting room.</summary>
+    public const int DefaultTeams = 3;
+    public const int MinTeams = 2;
+    /// <summary>Most teams a game can have (e.g. one laptop per team in a big class).</summary>
+    public const int MaxTeams = 12;
 
     public IEnumerable<Player> Teams => Players.Where(p => p.IsLocal);
 
     /// <summary>Called once when the room is made.</summary>
-    public void CreateTeams()
+    public void CreateTeams() => SetTeamCount(DefaultTeams);
+
+    /// <summary>
+    /// Sets how many teams the game has ("Team 1" to "Team n"). Only in the waiting room, before anyone is
+    /// on a team or has points, so adding or dropping teams at the end loses nothing.
+    /// </summary>
+    public void SetTeamCount(int count)
     {
-        for (var n = 1; n <= TeamCount; n++) Players.Add(new Player { Id = NewId(), Name = $"Team {n}", IsLocal = true });
+        if (Started) throw new HubException("Teams are set once the game has started.");
+        if (count < MinTeams || count > MaxTeams) throw new HubException($"Pick between {MinTeams} and {MaxTeams} teams.");
+        var teams = Teams.ToList();
+        for (var n = teams.Count + 1; n <= count; n++) Players.Add(new Player { Id = NewId(), Name = $"Team {n}", IsLocal = true });
+        foreach (var extra in teams.Skip(count)) Players.Remove(extra);
+        _deal.Clear();
     }
 
     // Team order for the next few joiners: a fresh shuffle of all teams each time it runs out. Joiners take
@@ -103,13 +117,13 @@ public class Room
     /// </summary>
     public Player AddPlayer(string key)
     {
-        if (Players.Count >= MaxPlayers + TeamCount) throw new HubException("This game is full.");
+        if (Players.Count(p => !p.IsLocal) >= MaxPlayers) throw new HubException("This game is full.");
         var p = new Player { Id = NewId(), Key = key, Name = Nicknames.Pick(n => Players.Any(x => x.Name == n)), TeamId = Started ? NextTeam() : null };
         Players.Add(p);
         return p;
     }
 
-    /// <summary>Removes a student. The three teams stay.</summary>
+    /// <summary>Removes a student. The teams stay.</summary>
     public void RemovePlayer(string playerId)
     {
         if (Players.Any(p => p.Id == playerId && p.IsLocal)) throw new HubException("Teams can't be removed.");

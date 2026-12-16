@@ -139,6 +139,8 @@ body:has(.boards-panel) .footer, body:has(.boards-panel) .topbar { border-color:
 .standing .dot { width: 10px; height: 10px; border-radius: 50%; }
 .standing .nm { font-weight: 700; flex: 1; }
 .standing .sc { font-weight: 800; color: var(--blue); font-variant-numeric: tabular-nums; }
+.standings.compact .standing { height: 26px; font-size: .8rem; border-radius: 6px; padding: 0 8px; }
+.standings.compact .standing .dot { width: 8px; height: 8px; }
 .game-stage { height: clamp(500px, 64vh, 680px); display: flex; flex-direction: column; }
 .game-stage > * { flex: 1; min-height: 0; }
 .game-stage .board-wrap { display: flex; }
@@ -153,6 +155,14 @@ body:has(.boards-panel) .footer, body:has(.boards-panel) .topbar { border-color:
 .waiting-room { background: var(--blue-deep); color: #fff; border-radius: 16px; padding: 40px 24px; display: flex; flex-direction: column; align-items: center; gap: 16px; text-align: center; }
 .waiting-room .count { font-size: 2.2rem; font-weight: 800; }
 .waiting-room p { color: #bfdbfe; margin: 0; max-width: 560px; }
+.team-picker { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px; background: rgba(255,255,255,.08); padding: 10px 16px; border-radius: 12px; }
+.team-picker .label { font-weight: 800; color: var(--gold); text-transform: uppercase; letter-spacing: .08em; font-size: .8rem; }
+.team-picker .step { width: 40px; height: 40px; padding: 0; font-size: 1.4rem; line-height: 1; }
+.team-picker .n { font-size: 1.8rem; font-weight: 800; min-width: 2ch; font-variant-numeric: tabular-nums; }
+.team-picker .btn.ghost, .team-picker .btn.secondary { background: transparent; color: #fff; border-color: rgba(255,255,255,.45); box-shadow: none; }
+.team-picker .btn.ghost:hover:not(:disabled), .team-picker .btn.secondary:hover:not(:disabled) { background: rgba(255,255,255,.1); }
+.team-picker .hint { color: #bfdbfe; font-size: .85rem; width: 100%; }
+.team-picker .btn:disabled { opacity: .4; cursor: default; }
 .chip-x { border: 0; background: none; padding: 0 0 0 4px; font: inherit; color: #94a3b8; cursor: pointer; }
 .chip-x:hover { color: var(--bad, #e11d48); }
 .score .members { display: flex; flex-wrap: wrap; gap: 4px; margin: 2px 0 8px; font-size: .75rem; }
@@ -206,8 +216,14 @@ label { font-weight: 600; font-size: .75rem; color: var(--label); display: block
 
 /* ---- Scores ---- */
 .scoreboard { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; }
-.scoreboard.teams { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-@media (max-width: 640px) { .scoreboard.teams { grid-template-columns: 1fr; } }
+/* Teams: as many columns as fit (three across with the default three teams); cards shrink with more teams. */
+.scoreboard.teams { grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); }
+.scoreboard.teams.many { grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 8px; }
+.scoreboard.many .score { padding: 8px 10px; border-radius: 10px; }
+.scoreboard.many .score .pts { font-size: 1.25rem; }
+.scoreboard.many .score .members { margin: 0 0 6px; }
+@media (max-width: 640px) { .scoreboard.teams { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); } }
+.score-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; }
 .score { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; box-shadow: 0 1px 2px rgba(15,23,42,.05); }
 .score .name { font-weight: 700; font-size: .9rem; }
 .score .pts { font-size: 1.6rem; font-weight: 800; color: var(--blue); }
@@ -277,6 +293,10 @@ code { background: #f1f5f9; padding: 2px 6px; border-radius: 6px; font-size: .9e
 .display .final-scores .rank { width: 9vw; text-align: left; opacity: .7; }
 .display .final-scores .name { flex: 1; text-align: left; white-space: nowrap; }
 .display .final-scores .pts { font-variant-numeric: tabular-nums; }
+/* More than five teams: two columns, smaller lines, so up to twelve fit on one projector screen. */
+.display .final-scores.many { display: grid; grid-auto-flow: column; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 5vw; row-gap: 1.6vh; min-width: min(88vw, 1500px); }
+.display .final-scores.many li { font-size: clamp(1.2rem, 3.2vw, 3rem); padding-bottom: 1vh; border-bottom-width: 2px; }
+.display .final-scores.many .rank { width: 5vw; }
 .display .corner { position: absolute; right: 1.2vw; bottom: 1.2vh; display: flex; gap: 8px; opacity: .25; transition: opacity .2s; }
 .display .corner:hover { opacity: 1; }
 .display .corner button { background: transparent; color: #fff; border: 1px solid rgba(255,255,255,.4); border-radius: 0; padding: 6px 10px; font: inherit; font-size: .8rem; cursor: pointer; }

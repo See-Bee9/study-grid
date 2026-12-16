@@ -58,7 +58,7 @@ export default function DisplayPage() {
             <div className="stage">
               <div className="meta">Thanks for playing!</div>
               {view.scores && view.scores.length > 0 && (
-                <ol className="final-scores">
+                <ol className={`final-scores ${view.scores.length > 5 ? "many" : ""}`} style={view.scores.length > 5 ? { gridTemplateRows: `repeat(${Math.ceil(view.scores.length / 2)}, auto)` } : undefined}>
                   {view.scores.map((t, i) => (
                     <li key={i}><span className="rank">{view.scores!.findIndex((o) => o.score === t.score) + 1}</span><span className="name">{t.name}</span><span className="pts">{t.score}</span></li>
                   ))}

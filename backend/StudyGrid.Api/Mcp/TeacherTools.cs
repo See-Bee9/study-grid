@@ -270,10 +270,16 @@ public class TeacherTools(AppDb db, RoomManager rooms, GameBroadcaster game, IHt
     }
 
     [McpServerTool(Name = "begin_play", Idempotent = true, Title = "Start play"),
-     Description("Closes the waiting room: deals the students who have joined onto Team 1, 2 and 3 at random and unlocks the board. Students who join later go onto the smallest team. Do this before open_clue.")]
-    public Task<object> BeginPlay(string code) => Act(code, r => r.Start());
+     Description("Closes the waiting room: deals the students who have joined onto the teams (Team 1 to n) at random and unlocks the board. Students who join later go onto the smallest team. Do this before open_clue.")]
+    public Task<object> BeginPlay(string code,
+        [Description("How many teams, 2 to 12. Leave out to keep the current number (3 unless the teacher changed it). For one laptop per team, use the number of students who have joined.")] int? teams = null) =>
+        Act(code, r =>
+        {
+            if (teams is int n && !r.Started) r.SetTeamCount(n);
+            r.Start();
+        });
 
-    [McpServerTool(Name = "remove_player", Destructive = true, Title = "Remove player"), Description("Removes a student from the game, by nickname or id. The three teams always stay.")]
+    [McpServerTool(Name = "remove_player", Destructive = true, Title = "Remove player"), Description("Removes a student from the game, by nickname or id. The teams always stay.")]
     public Task<object> RemovePlayer(string code, [Description("Player nickname or id from get_game.")] string player) =>
         Act(code, r => r.RemovePlayer(FindPlayer(r, player).Id));
 

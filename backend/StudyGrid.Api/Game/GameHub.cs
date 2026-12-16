@@ -42,7 +42,10 @@ public class GameHub(RoomManager rooms, Accounts accounts, AppDb db, GameBroadca
         await Broadcast(room);
     }
 
-    /// <summary>Closes the waiting room and deals the students onto the three teams.</summary>
+    /// <summary>In the waiting room: how many teams the students will be dealt onto.</summary>
+    public Task SetTeamCount(string code, int count) => HostAction(code, room => room.SetTeamCount(count));
+
+    /// <summary>Closes the waiting room and deals the students onto the teams.</summary>
     public Task StartGame(string code) => HostAction(code, room => room.Start());
 
     public Task RemovePlayer(string code, string playerId) => HostAction(code, room => room.RemovePlayer(playerId));
