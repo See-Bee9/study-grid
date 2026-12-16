@@ -338,6 +338,7 @@ public class TeacherTools(AppDb db, RoomManager rooms, GameBroadcaster game, IHt
             ?? throw new McpException($"No player named \"{key}\". Players: {string.Join(", ", room.Players.Select(p => p.Name))}.");
     }
 
+    /// <summary>Call inside lock (room.Sync). Copies everything (no lazy queries), since it is serialized after the lock.</summary>
     private static object GameView(Room r)
     {
         string Name(string id) => r.Players.FirstOrDefault(p => p.Id == id)?.Name ?? id;
@@ -352,9 +353,9 @@ public class TeacherTools(AppDb db, RoomManager rooms, GameBroadcaster game, IHt
             {
                 number = ci + 1,
                 name = c.Name,
-                clues = c.Clues.Select((cl, i) => new { number = i + 1, points = cl.Points, used = r.UsedClues.Contains(Room.ClueKey(ci, i)) }),
-            }),
-            players = r.Players.OrderByDescending(p => p.Score).Select(p => new { id = p.Id, name = p.Name, score = p.Score, team = p.IsLocal, onTeam = p.TeamId is null ? null : r.Players.FirstOrDefault(t => t.Id == p.TeamId)?.Name, connected = p.IsLocal || p.ConnectionId != null }),
+                clues = c.Clues.Select((cl, i) => new { number = i + 1, points = cl.Points, used = r.UsedClues.Contains(Room.ClueKey(ci, i)) }).ToList(),
+            }).ToList(),
+            players = r.Players.OrderByDescending(p => p.Score).Select(p => new { id = p.Id, name = p.Name, score = p.Score, team = p.IsLocal, onTeam = p.TeamId is null ? null : r.Players.FirstOrDefault(t => t.Id == p.TeamId)?.Name, connected = p.IsLocal || p.ConnectionId != null }).ToList(),
             openClue = cur is null ? null : new
             {
                 categoryNumber = r.CurCat + 1,
@@ -364,8 +365,8 @@ public class TeacherTools(AppDb db, RoomManager rooms, GameBroadcaster game, IHt
                 prompt = cur.Prompt,
                 answer = cur.Answer,
             },
-            buzzedIn = r.BuzzQueue.Select(id => r.BuzzedBy.TryGetValue(id, out var by) ? $"{Name(id)} ({Name(by)})" : Name(id)),
-            lockedOut = r.LockedOut.Select(Name),
+            buzzedIn = r.BuzzQueue.Select(id => r.BuzzedBy.TryGetValue(id, out var by) ? $"{Name(id)} ({Name(by)})" : Name(id)).ToList(),
+            lockedOut = r.LockedOut.Select(Name).ToList(),
             answeredBy = r.AnsweredBy is { } a ? Name(a) : null,
             cluesLeft = r.Board.Categories.Sum(c => c.Clues.Count) - r.UsedClues.Count,
         };
