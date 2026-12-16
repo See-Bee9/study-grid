@@ -5,6 +5,13 @@ export type Release = { date: string; title: string; changes: string[] };
 export const RELEASES: Release[] = [
   {
     date: "December 16, 2026",
+    title: "Signing back in",
+    changes: [
+      "If your sign-in has run out (for example a game tab left open overnight), the teacher's game screen now takes you to the sign-in page and brings you straight back to the same board, instead of showing a connection error.",
+    ],
+  },
+  {
+    date: "December 16, 2026",
     title: "Join links",
     changes: [
       "Every game has its own short join link with the code built in, like jmsgameguides.net/ABC234. Students who open it go straight into the game, with nothing to type.",
