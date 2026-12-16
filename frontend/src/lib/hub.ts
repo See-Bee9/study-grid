@@ -9,6 +9,14 @@ export function createHub(withAuth: boolean) {
       ? {
           accessTokenFactory: async () => {
             const res = await fetch("/api/token", { cache: "no-store" });
+            if (res.status === 401) {
+              // The sign-in ran out (for example a host tab left open overnight). Go sign in and come
+              // straight back here instead of showing a connection error.
+              const here = window.location.pathname + window.location.search;
+              // A full page load, so the login page starts clean.
+              // eslint-disable-next-line @next/next/no-location-assign-relative-destination
+              window.location.assign(`/login?next=${encodeURIComponent(here)}`);
+            }
             if (!res.ok) throw new Error("Not signed in");
             return (await res.json()).token as string;
           },
