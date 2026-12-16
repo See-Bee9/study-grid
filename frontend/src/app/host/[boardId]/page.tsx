@@ -17,6 +17,8 @@ export default function HostPage() {
   const [state, setState] = useState<RoomState | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [ended, setEnded] = useState(false);
+  // "One team per laptop": while on, the team count follows the number of laptops in the waiting room.
+  const [perLaptopMode, setPerLaptopMode] = useState(false);
 
   useEffect(() => {
     const conn = createHub(true);
@@ -61,6 +63,14 @@ export default function HostPage() {
     return () => ch.close();
   }, [state, ended]);
 
+  useEffect(() => {
+    if (!perLaptopMode || !state || state.started) return;
+    const laptops = state.players.filter((p) => !p.isLocal).length;
+    const want = Math.min(MAX_TEAMS, Math.max(MIN_TEAMS, laptops));
+    if (want !== state.players.filter((p) => p.isLocal).length)
+      hub.current?.invoke("SetTeamCount", state.code, want).catch((e) => setError(hubErrorMessage(e)));
+  }, [perLaptopMode, state]);
+
   const openDisplay = () => {
     if (!state) return;
     window.open(`/display/${state.code}`, `sg-display-${state.code}`, "popup,width=1280,height=760");
@@ -88,8 +98,8 @@ export default function HostPage() {
   // Many teams buzz at once; the line under the judge buttons names the next few and counts the rest.
   const nextUp = state.buzzQueue.slice(1);
   const nextLine = nextUp.length > 4 ? `${nextUp.slice(0, 4).map(sideLabel).join(", ")} +${nextUp.length - 4} more` : nextUp.map(sideLabel).join(", ");
-  const setTeams = (n: number) => { if (n >= MIN_TEAMS && n <= MAX_TEAMS && n !== teams.length) call("SetTeamCount", n); };
-  const perLaptop = Math.min(MAX_TEAMS, Math.max(MIN_TEAMS, studentCount));
+  // Picking a number by hand turns "one team per laptop" off.
+  const setTeams = (n: number) => { setPerLaptopMode(false); if (n >= MIN_TEAMS && n <= MAX_TEAMS && n !== teams.length) call("SetTeamCount", n); };
   // Highest score first; on a tie, hand-scored teams come before students so a new team is easy to find.
   const ranked = [...(teamPlay ? teams : state.players)].sort((a, b) => b.score - a.score || Number(b.isLocal) - Number(a.isLocal));
 
@@ -148,13 +158,22 @@ export default function HostPage() {
               <button className="btn secondary step" aria-label="Fewer teams" disabled={teams.length <= MIN_TEAMS} onClick={() => setTeams(teams.length - 1)}>−</button>
               <span className="n" aria-live="polite">{teams.length}</span>
               <button className="btn secondary step" aria-label="More teams" disabled={teams.length >= MAX_TEAMS} onClick={() => setTeams(teams.length + 1)}>+</button>
-              <button className="btn ghost per-laptop" disabled={studentCount < MIN_TEAMS || perLaptop === teams.length}
-                title={studentCount > MAX_TEAMS ? `Up to ${MAX_TEAMS} teams` : "Each laptop that has joined becomes its own team"}
-                onClick={() => setTeams(perLaptop)}>One team per laptop</button>
+              <button className={`btn ghost per-laptop ${perLaptopMode ? "on" : ""}`} aria-pressed={perLaptopMode}
+                onClick={() => setPerLaptopMode(!perLaptopMode)}>
+                {perLaptopMode ? "✓ " : ""}One team per laptop
+              </button>
               <span className="hint">
-                {studentCount === 0 ? `Up to ${MAX_TEAMS} teams.`
-                  : studentCount <= teams.length ? "Each laptop gets its own team."
-                  : `About ${Math.round(studentCount / teams.length)} laptops per team.`}
+                {perLaptopMode
+                  ? studentCount < MIN_TEAMS
+                    ? `Each laptop gets its own team. Waiting for at least ${MIN_TEAMS} laptops.`
+                    : studentCount > MAX_TEAMS
+                      ? `More than ${MAX_TEAMS} laptops: ${MAX_TEAMS} teams, some laptops share.`
+                      : "Each laptop gets its own team. Teams are added as laptops join."
+                  : studentCount === 0 ? `Pick 2 to ${MAX_TEAMS} teams, or give each laptop its own team.`
+                  : studentCount < teams.length ? "More teams than laptops: some teams have nobody yet."
+                  : studentCount === teams.length ? "Each laptop gets its own team."
+                  : studentCount % teams.length === 0 ? `${studentCount / teams.length} laptops per team.`
+                  : `${Math.floor(studentCount / teams.length)} to ${Math.ceil(studentCount / teams.length)} laptops per team.`}
               </span>
             </div>
           )}
